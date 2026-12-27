@@ -51,7 +51,8 @@ Windows x64 / Qt 5.15 MinGW
 ```
 
 CentOS 7.9 的 AppImage 使用旧 glibc 环境构建，是同时提供给 CentOS 7.9 和
-Ubuntu 的推荐 Linux 发布包。没有 FUSE 的服务器可这样运行：
+Ubuntu 的推荐 Linux 发布包，并同时在 Ubuntu 18.04/glibc 2.27 环境中执行
+启动验证。没有 FUSE 的服务器可这样运行：
 
 ```bash
 APPIMAGE_EXTRACT_AND_RUN=1 ./COM_and_RJ45_TEST-centos7-x86_64.AppImage --tui

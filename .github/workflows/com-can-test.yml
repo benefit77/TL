@@ -58,6 +58,15 @@ jobs:
             quay.io/centos/centos:centos7.9.2009 \
             bash /workspace/COM_and_CAN_TEST/ci/build_centos7_appimage.sh
 
+      - name: Verify portable AppImage on Ubuntu 18.04
+        run: |
+          set -euo pipefail
+          docker pull ubuntu:18.04
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            ubuntu:18.04 \
+            bash -lc 'printf "0\n" | APPIMAGE_EXTRACT_AND_RUN=1 /workspace/dist/centos7/COM_and_RJ45_TEST-centos7-x86_64.AppImage --tui'
+
       - name: Upload portable CentOS 7 AppImage
         uses: actions/upload-artifact@v4
         with:

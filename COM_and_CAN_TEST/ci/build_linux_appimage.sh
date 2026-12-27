@@ -64,6 +64,8 @@ mkdir -p \
     "$APPDIR/usr/bin/cx" \
     "$APPDIR/usr/bin/zy" \
     "$APPDIR/usr/bin/libucan2" \
+    "$APPDIR/usr/lib" \
+    "$APPDIR/apprun-hooks" \
     "$APPDIR/usr/share/applications" \
     "$APPDIR/usr/share/icons/hicolor/256x256/apps"
 
@@ -93,6 +95,21 @@ copy_optional "$PROJECT_DIR/libucan2/libucan2_dev2.so" \
 copy_optional "$PROJECT_DIR/sio_gpio.ko" \
     "$APPDIR/usr/bin/sio_gpio.ko"
 
+# AppImage 工具默认会把 libusb 当作系统库排除，但同星 CAN 驱动和
+# CentOS 7 构建出的可执行文件都依赖它，因此必须显式打进 AppDir。
+LIBUSB_PATH="$(ldconfig -p 2>/dev/null \
+    | awk '$1 == "libusb-1.0.so.0" && /x86-64/ { print $NF; exit }')"
+if [[ -z "$LIBUSB_PATH" ]]; then
+    LIBUSB_PATH="$(find /usr/lib64 /usr/lib /lib64 /lib \
+        -name 'libusb-1.0.so.0' -print -quit 2>/dev/null || true)"
+fi
+if [[ -n "$LIBUSB_PATH" && -e "$LIBUSB_PATH" ]]; then
+    install -m 0755 "$LIBUSB_PATH" "$APPDIR/usr/lib/libusb-1.0.so.0"
+    echo "已显式打包 libusb-1.0.so.0"
+else
+    echo "警告：未找到 libusb-1.0.so.0，厂家 USB CAN 驱动可能无法加载" >&2
+fi
+
 DESKTOP_FILE="$APPDIR/usr/share/applications/${APP_NAME}.desktop"
 cat > "$DESKTOP_FILE" <<EOF
 [Desktop Entry]
@@ -112,6 +129,11 @@ iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAADDUlEQVR42u3UAQ0AIAhFQUoYkZ42kxig
 EOF
 cp "$ICON_FILE" "$APPDIR/$APP_NAME.png"
 
+cat > "$APPDIR/apprun-hooks/10-bundled-libraries.sh" <<'EOF'
+appdir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export LD_LIBRARY_PATH="$appdir/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+EOF
+
 echo "使用 linuxdeploy 收集 Qt 和系统依赖..."
 export APPIMAGE_EXTRACT_AND_RUN=1
 export ARCH=x86_64
@@ -125,7 +147,59 @@ rm -f "$APP_NAME"-*.AppImage
     --executable "$APPDIR/usr/bin/$APP_NAME" \
     --desktop-file "$DESKTOP_FILE" \
     --icon-file "$ICON_FILE" \
-    --plugin qt \
+    --plugin qt
+
+# AppImage 默认排除 libGL/X11/libusb 等系统库。为了兼容最小化的
+# Ubuntu 18.04/CentOS 7.9，递归补齐除 glibc 和 C++ 运行时之外的依赖。
+declare -A bundled_libraries=()
+
+bundle_library()
+{
+    local source="$1"
+    local base=""
+    if [[ -z "$source" || ! -e "$source" ]]; then
+        return
+    fi
+    base="$(basename "$source")"
+    case "$base" in
+        libc.so.*|ld-linux*|libpthread.so.*|libm.so.*|libdl.so.*|librt.so.*|\
+        libresolv.so.*|libnsl.so.*|libutil.so.*|libanl.so.*|\
+        libstdc++.so.*|libgcc_s.so.*)
+            return
+            ;;
+    esac
+    if [[ -n "${bundled_libraries[$base]:-}" ]]; then
+        return
+    fi
+    bundled_libraries["$base"]=1
+
+    if [[ ! -e "$APPDIR/usr/lib/$base" ]]; then
+        cp -L "$source" "$APPDIR/usr/lib/$base"
+    fi
+
+    while IFS= read -r dependency; do
+        bundle_library "$dependency"
+    done < <(ldd "$source" 2>/dev/null \
+        | awk '/=> \// { print $3 } /^\t\// { print $1 } /^\// { print $1 }' \
+        | sort -u)
+}
+
+while IFS= read -r elf_file; do
+    while IFS= read -r dependency; do
+        bundle_library "$dependency"
+    done < <(ldd "$elf_file" 2>/dev/null \
+        | awk '/=> \// { print $3 } /^\t\// { print $1 } /^\// { print $1 }' \
+        | sort -u)
+done < <(find "$APPDIR/usr" -type f \
+    \( -name '*.so' -o -name '*.so.*' -o -perm /111 \) \
+    -print | while IFS= read -r candidate; do
+        if file -b "$candidate" | grep -q 'ELF'; then
+            printf '%s\n' "$candidate"
+        fi
+    done)
+
+"$LINUXDEPLOY" \
+    --appdir "$APPDIR" \
     --output appimage
 
 GENERATED_APPIMAGE=""
