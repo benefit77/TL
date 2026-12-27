@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APP_NAME="COM_and_RJ45_TEST"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+APP_BINARY="${APP_BINARY:-$PROJECT_DIR/$APP_NAME}"
+OUTPUT_DIR="${APPIMAGE_OUTPUT_DIR:-$PROJECT_DIR/dist}"
+OUTPUT_NAME="${APPIMAGE_OUTPUT_NAME:-${APP_NAME}-x86_64.AppImage}"
+WORK_DIR="${APPIMAGE_WORK_DIR:-$PROJECT_DIR/.appimage-build}"
+TOOLS_DIR="${APPIMAGE_TOOLS_DIR:-$PROJECT_DIR/.appimage-tools}"
+APPDIR="$WORK_DIR/AppDir"
+
+QMAKE_BIN="${QMAKE:-$(command -v qmake-qt5 || command -v qmake || true)}"
+if [[ -z "$QMAKE_BIN" ]]; then
+    echo "错误：未找到 qmake-qt5 或 qmake" >&2
+    exit 1
+fi
+if [[ ! -x "$APP_BINARY" ]]; then
+    echo "错误：未找到可执行文件 $APP_BINARY" >&2
+    exit 1
+fi
+
+mkdir -p "$WORK_DIR" "$TOOLS_DIR" "$OUTPUT_DIR"
+
+download()
+{
+    local url="$1"
+    local destination="$2"
+    local temporary="${destination}.download"
+
+    echo "下载 $(basename "$destination")..."
+    if command -v curl >/dev/null 2>&1; then
+        curl --fail --location --retry 3 --retry-delay 2 \
+            --connect-timeout 20 --output "$temporary" "$url"
+    elif command -v wget >/dev/null 2>&1; then
+        wget --tries=3 --timeout=30 --output-document="$temporary" "$url"
+    else
+        echo "错误：需要 curl 或 wget 下载 AppImage 工具" >&2
+        exit 1
+    fi
+    mv "$temporary" "$destination"
+    chmod +x "$destination"
+}
+
+LINUXDEPLOY="$TOOLS_DIR/linuxdeploy-x86_64.AppImage"
+QT_PLUGIN="$TOOLS_DIR/linuxdeploy-plugin-qt-x86_64.AppImage"
+
+if [[ ! -x "$LINUXDEPLOY" ]]; then
+    download \
+        "https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage" \
+        "$LINUXDEPLOY"
+fi
+if [[ ! -x "$QT_PLUGIN" ]]; then
+    download \
+        "https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage" \
+        "$QT_PLUGIN"
+fi
+ln -sf "$(basename "$QT_PLUGIN")" "$TOOLS_DIR/linuxdeploy-plugin-qt"
+
+rm -rf "$APPDIR"
+mkdir -p \
+    "$APPDIR/usr/bin/cx" \
+    "$APPDIR/usr/bin/zy" \
+    "$APPDIR/usr/bin/libucan2" \
+    "$APPDIR/usr/share/applications" \
+    "$APPDIR/usr/share/icons/hicolor/256x256/apps"
+
+install -m 0755 "$APP_BINARY" "$APPDIR/usr/bin/$APP_NAME"
+install -m 0644 \
+    "$PROJECT_DIR/COM_and_CAN_TEST.ini" \
+    "$APPDIR/usr/bin/COM_and_CAN_TEST.ini"
+
+copy_optional()
+{
+    local source="$1"
+    local destination="$2"
+    if [[ -f "$source" ]]; then
+        install -m 0755 "$source" "$destination"
+        echo "已打包 $(basename "$source")"
+    fi
+}
+
+copy_optional "$PROJECT_DIR/cx/libcontrolcan.so" \
+    "$APPDIR/usr/bin/cx/libcontrolcan.so"
+copy_optional "$PROJECT_DIR/zy/libusbcan.so" \
+    "$APPDIR/usr/bin/zy/libusbcan.so"
+copy_optional "$PROJECT_DIR/libucan2/libucan2.so" \
+    "$APPDIR/usr/bin/libucan2/libucan2.so"
+copy_optional "$PROJECT_DIR/libucan2/libucan2_dev2.so" \
+    "$APPDIR/usr/bin/libucan2/libucan2_dev2.so"
+copy_optional "$PROJECT_DIR/sio_gpio.ko" \
+    "$APPDIR/usr/bin/sio_gpio.ko"
+
+DESKTOP_FILE="$APPDIR/usr/share/applications/${APP_NAME}.desktop"
+cat > "$DESKTOP_FILE" <<EOF
+[Desktop Entry]
+Type=Application
+Name=${APP_NAME}
+Comment=COM, CAN, GPIO and watchdog test utility
+Exec=${APP_NAME}
+Icon=${APP_NAME}
+Terminal=false
+Categories=Development;Debugger;
+EOF
+cp "$DESKTOP_FILE" "$APPDIR/$APP_NAME.desktop"
+
+ICON_FILE="$APPDIR/usr/share/icons/hicolor/256x256/apps/${APP_NAME}.png"
+base64 -d > "$ICON_FILE" <<'EOF'
+iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAADDUlEQVR42u3UAQ0AIAhFQUoYkZ42kxig3t+uAGwvjpl9u3ACMwEwMwEwMwEwMwEwMwEwMwEwMwEwMwEwMwEwMwEwMwEwMwEwMwEwMwEws2cDsHIDTQQABEAAQAAEAARAAEAABAAEQABAAAQABEAAQAAEAARAAEAABAAEQABAAAQABEAAQAAEAARAAEAABAAEQABAAAQABAAQAEAAAAEABAAQAEAAAAEABAAQAEAAAAEABAAQAEAAAAEABAAQABAAAQABEAAQAAEAARAAEAABAAEQABAAAQABEAAQAAEAARAAEAABAAEQABAAAQABEAAQAAEAARAAEAABAAEQABAAAQABAAQAEABAAAABAAQAEABAAAABAAQAEABAAAABAAQAEABAAAABAAQABEAAQAAEAARAAEAABAAEQABAAAQABEAAQAAEAARAAEAABAAEQABAAAQABEAAQAAEAARAAEAABAAEQABAAAQABMATQAAAAQAEABAAQAAAAQAEABAAQAAAAQAEABAAQAAAAQAEABAAQAAAAQABEAAQAAEAARAAEAABAAEQABAAAQABEAAQAAEAARAAEAABAAEQABAAAQABEAAQAAEAARAAEAABAAEQABAAAQAB8AQQAEAAAAEABAAQAEAAAAEABAAQAEAAAAEABAAQAEAAAAEABAAQAEAAQAAEAARAAEAABAAEQABAAAQABEAAQAAEAARAAEAABAAEQABAAAQABEAAQAAEAARAAEAABAAEQABAAAQABEAAQAA8AQQAEABAAAABAAQAEABAAAABAAQAEABAAAABAAQAEABAAAABAAQAEAAQAAEAARAAEAABAAEQABAAAQABEAAQAAEAARAAEAABAAEQABAAAQABEAAQAAEAARAAEAABAAEQABAAAQABEAAQAE8AAQAEABAAQAAAAQAEABAAQAAAAQAEABAAQAAAAQAEABAAQAAAAQAEAARAAEAAOgJgZvdOAMwEwMwEwMwEwMwEwMwEwMwEwMwEwMwEwMwEwMwEwMwEwMwEwMwEwMwEwMzGrgDdGdt/pFaw6AAAAABJRU5ErkJggg==
+EOF
+cp "$ICON_FILE" "$APPDIR/$APP_NAME.png"
+
+echo "使用 linuxdeploy 收集 Qt 和系统依赖..."
+export APPIMAGE_EXTRACT_AND_RUN=1
+export ARCH=x86_64
+export QMAKE="$QMAKE_BIN"
+export PATH="$(dirname "$QMAKE_BIN"):$TOOLS_DIR:$PATH"
+
+cd "$WORK_DIR"
+rm -f "$APP_NAME"-*.AppImage
+"$LINUXDEPLOY" \
+    --appdir "$APPDIR" \
+    --executable "$APPDIR/usr/bin/$APP_NAME" \
+    --desktop-file "$DESKTOP_FILE" \
+    --icon-file "$ICON_FILE" \
+    --plugin qt \
+    --output appimage
+
+GENERATED_APPIMAGE=""
+for candidate in "$WORK_DIR/$APP_NAME"-*.AppImage; do
+    if [[ -f "$candidate" ]]; then
+        GENERATED_APPIMAGE="$candidate"
+        break
+    fi
+done
+
+if [[ -z "$GENERATED_APPIMAGE" ]]; then
+    echo "错误：linuxdeploy 未生成 AppImage" >&2
+    exit 1
+fi
+
+install -m 0755 "$GENERATED_APPIMAGE" "$OUTPUT_DIR/$OUTPUT_NAME"
+echo "AppImage 构建完成：$OUTPUT_DIR/$OUTPUT_NAME"

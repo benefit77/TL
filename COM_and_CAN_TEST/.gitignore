@@ -7,6 +7,10 @@
 release/
 debug/
 build/
+dist/
+AppDir/
+.appimage-build/
+.appimage-tools/
 *.exe
 *.o
 *.a

@@ -109,7 +109,7 @@ class MainWindow : public QMainWindow
     Q_OBJECT
 
 public:
-    MainWindow(QWidget *parent = nullptr);
+    MainWindow(QWidget *parent = nullptr, bool gpioEnabled = true);
     ~MainWindow();
 
 private slots:
@@ -150,7 +150,10 @@ private slots:
     void performCanHandshake(const CanTestRow &testRow);
 
 private:
+    void setupGpioWdtPanel();
+
     Ui::MainWindow *ui;
+    bool m_gpioEnabled = true;
     QSerialPort *serial = nullptr;
 
     // 串口测试状态机

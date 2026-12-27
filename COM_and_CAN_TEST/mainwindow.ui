@@ -708,7 +708,7 @@
      </size>
     </property>
     <property name="title">
-     <string>🚌 CAN测试</string>
+     <string>CAN测试</string>
     </property>
     <layout class="QGridLayout" name="gridLayout"/>
    </widget>

@@ -1,0 +1,123 @@
+name: COM and CAN Test Release Builds
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'COM_and_CAN_TEST/**'
+      - '.github/workflows/com-can-test.yml'
+  pull_request:
+    branches: [ main, master ]
+    paths:
+      - 'COM_and_CAN_TEST/**'
+      - '.github/workflows/com-can-test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ubuntu20:
+    name: Ubuntu 20.04 build + AppImage
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build in Ubuntu 20.04 container
+        run: |
+          set -euo pipefail
+          docker pull ubuntu:20.04
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace/COM_and_CAN_TEST \
+            ubuntu:20.04 \
+            bash /workspace/COM_and_CAN_TEST/ci/build_ubuntu20_appimage.sh
+
+      - name: Upload Ubuntu AppImage
+        uses: actions/upload-artifact@v4
+        with:
+          name: COM_and_RJ45_TEST-ubuntu20.04-x86_64-AppImage
+          path: dist/ubuntu20.04/*.AppImage
+          if-no-files-found: error
+
+  centos7:
+    name: CentOS 7.9 build + portable AppImage
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build in CentOS 7.9 container
+        run: |
+          set -euo pipefail
+          docker pull quay.io/centos/centos:centos7.9.2009
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace/COM_and_CAN_TEST \
+            quay.io/centos/centos:centos7.9.2009 \
+            bash /workspace/COM_and_CAN_TEST/ci/build_centos7_appimage.sh
+
+      - name: Upload portable CentOS 7 AppImage
+        uses: actions/upload-artifact@v4
+        with:
+          name: COM_and_RJ45_TEST-centos7-x86_64-AppImage
+          path: dist/centos7/*.AppImage
+          if-no-files-found: error
+
+  windows:
+    name: Windows x64 MinGW build
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt 5.15.2 MinGW
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '5.15.2'
+          arch: win64_mingw81
+          tools: 'tools_mingw,qt.tools.win64_mingw810'
+          cache: true
+
+      - name: Build COM_and_CAN_TEST
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/windows
+          cd build/windows
+          qmake ../../COM_and_CAN_TEST/COM_and_RJ45_TEST.pro \
+            CONFIG+=release CONFIG-=debug CONFIG-=debug_and_release
+          mingw32-make -j2
+          test -f COM_and_RJ45_TEST.exe
+
+      - name: Stage Windows package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/windows/cx dist/windows/zy
+          cp build/windows/COM_and_RJ45_TEST.exe dist/windows/
+          cp COM_and_CAN_TEST/COM_and_CAN_TEST.ini dist/windows/
+          cp COM_and_CAN_TEST/gpiowdt/third_party/winring0/WinRing0x64.sys dist/windows/
+          cp COM_and_CAN_TEST/gpiowdt/third_party/winring0/WinRing0x86.sys dist/windows/
+
+          windeployqt \
+            --compiler-runtime \
+            --no-translations \
+            --no-opengl-sw \
+            dist/windows/COM_and_RJ45_TEST.exe
+
+          test -f dist/windows/platforms/qwindows.dll
+          printf 'Windows CAN driver directory\n' > dist/windows/cx/README.txt
+          printf 'Windows CAN driver directory\n' > dist/windows/zy/README.txt
+          cp COM_and_CAN_TEST/README.md dist/windows/README.md
+
+          cd dist/windows
+          7z a -tzip ../COM_and_RJ45_TEST-windows-x64.zip .
+
+      - name: Upload Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: COM_and_RJ45_TEST-windows-x64
+          path: dist/COM_and_RJ45_TEST-windows-x64.zip
+          if-no-files-found: error

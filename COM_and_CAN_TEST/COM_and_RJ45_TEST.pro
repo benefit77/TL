@@ -17,11 +17,18 @@ DEFINES += QT_DEPRECATED_WARNINGS
 SOURCES += \
     main.cpp \
     mainwindow.cpp \
+    terminalapp.cpp \
+    gpiowdt/gpiowdtconfig.cpp \
+    gpiowdt/gpiowdtwindow.cpp \
     libucan2/LibUcan2Loader.cpp
 
 HEADERS += \
     cx/ChuangXinCan.h \      # 创芯动态加载头文件（必须）
     zy/ZhiYuanCan.h \        # 致远动态加载头文件（必须）
+    gpiowdt/gpiowdtbackend.h \
+    gpiowdt/gpiowdtconfig.h \
+    gpiowdt/gpiowdtwindow.h \
+    terminalapp.h \
     libucan2/api.h \         # 同星头文件
     libucan2/LibUcan2Loader.h \
     libpathhelper.h \
@@ -36,16 +43,62 @@ HEADERS += \
 FORMS += \
     mainwindow.ui
 
+GPIO_RUNTIME_CONFIG = $$PWD/COM_and_CAN_TEST.ini
+DISTFILES += \
+    $$GPIO_RUNTIME_CONFIG
+
 win32 {
+    DEFINES += _CRT_SECURE_NO_WARNINGS
+    DESTDIR = $$OUT_PWD
+
     # logo.ico is optional because it is not tracked in this repository.
     exists($$PWD/logo.ico) {
         RC_ICONS = logo.ico
+    }
+
+    INCLUDEPATH += \
+        $$PWD/gpiowdt/third_party/libsiogpio/include
+
+    SOURCES += \
+        gpiowdt/windowsgpiowdtbackend.cpp \
+        gpiowdt/third_party/libsiogpio/src/libsiogpio.c \
+        gpiowdt/third_party/libsiogpio/src/libsiogpio_internal.c \
+        gpiowdt/third_party/libsiogpio/src/sio_common.c \
+        gpiowdt/third_party/libsiogpio/src/sio_it8xxx.c \
+        gpiowdt/third_party/libsiogpio/src/sio_nct6xxx.c \
+        gpiowdt/third_party/libsiogpio/src/winring0.c
+
+    HEADERS += \
+        gpiowdt/windowsgpiowdtbackend.h \
+        gpiowdt/third_party/libsiogpio/include/libsiogpio.h \
+        gpiowdt/third_party/libsiogpio/include/libsiogpio_internal.h \
+        gpiowdt/third_party/libsiogpio/include/sio_common.h \
+        gpiowdt/third_party/libsiogpio/include/sio_it8xxx.h \
+        gpiowdt/third_party/libsiogpio/include/sio_nct6xxx.h \
+        gpiowdt/third_party/libsiogpio/include/winring0.h
+
+    LIBS += -ladvapi32
+
+    WINRING0_DRIVERS = \
+        $$PWD/gpiowdt/third_party/winring0/WinRing0x64.sys \
+        $$PWD/gpiowdt/third_party/winring0/WinRing0x86.sys
+
+    for(driver, WINRING0_DRIVERS) {
+        QMAKE_POST_LINK += $$QMAKE_COPY_FILE $$shell_quote($$driver) $$shell_quote($$OUT_PWD) $$escape_expand(\\n\\t)
     }
 }
 
 # libusb（同星 CAN 在 Linux 上需要）
 unix:!android {
     LIBS += -lusb-1.0
+}
+
+unix:!macx {
+    SOURCES += \
+        gpiowdt/linuxgpiowdtbackend.cpp
+
+    HEADERS += \
+        gpiowdt/linuxgpiowdtbackend.h
 }
 
 # LIBS += -L$$PWD/cx -lControlCAN    # 保持屏蔽

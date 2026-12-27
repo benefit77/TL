@@ -8,9 +8,15 @@
 
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
+#include "gpiowdt/gpiowdtwindow.h"
+#include <QApplication>
 #include <QElapsedTimer>
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QDockWidget>
+#include <QFileInfo>
+#include <QFont>
+#include <QFontDatabase>
 #include <QFrame>
 
 // Linux CAN 接口头文件
@@ -49,6 +55,76 @@ static gateway_config_t g_cfg = {
     0,          // verbose
     10          // stats_interval
 };
+
+namespace {
+
+void applyChineseUiFont()
+{
+    const QStringList preferredFamilies = {
+        QStringLiteral("Microsoft YaHei UI"),
+        QStringLiteral("Microsoft YaHei"),
+        QStringLiteral("SimHei"),
+        QStringLiteral("SimSun"),
+        QStringLiteral("Noto Sans CJK SC"),
+        QStringLiteral("WenQuanYi Micro Hei"),
+        QStringLiteral("Droid Sans Fallback")
+    };
+
+    QString family;
+    {
+        QFontDatabase database;
+        const QStringList available = database.families();
+        for (const QString &candidate : preferredFamilies) {
+            if (available.contains(candidate, Qt::CaseInsensitive)) {
+                family = candidate;
+                break;
+            }
+        }
+    }
+
+    if (family.isEmpty()) {
+        const QStringList fontFiles = {
+            // WSL2 可以直接读取 Windows 主机中的中文字体。
+            QStringLiteral("/mnt/c/Windows/Fonts/msyh.ttc"),
+            QStringLiteral("/mnt/c/Windows/Fonts/msyhbd.ttc"),
+            QStringLiteral("/mnt/c/Windows/Fonts/simhei.ttf"),
+            QStringLiteral("/mnt/c/Windows/Fonts/simsun.ttc"),
+            // 普通 Linux 桌面上的常见回退字体。
+            QStringLiteral("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"),
+            QStringLiteral("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"),
+            QStringLiteral("/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf"),
+            QStringLiteral("/usr/share/fonts/truetype/arphic/uming.ttc")
+        };
+
+        for (const QString &fontFile : fontFiles) {
+            if (!QFileInfo::exists(fontFile)) {
+                continue;
+            }
+            const int fontId = QFontDatabase::addApplicationFont(fontFile);
+            if (fontId < 0) {
+                continue;
+            }
+            const QStringList families =
+                    QFontDatabase::applicationFontFamilies(fontId);
+            if (!families.isEmpty()) {
+                family = families.first();
+                break;
+            }
+        }
+    }
+
+    if (family.isEmpty()) {
+        qWarning() << "未找到可用的中文字体，GUI 中文可能无法正常显示";
+        return;
+    }
+
+    QFont font(family, 10);
+    font.setStyleHint(QFont::SansSerif);
+    QApplication::setFont(font);
+    qDebug() << "GUI 中文字体:" << family;
+}
+
+} // namespace
 
 
 // ============================================
@@ -320,9 +396,10 @@ void MainWindow::closeHardwareCanDevices()
 }
 
 
-MainWindow::MainWindow(QWidget *parent)
+MainWindow::MainWindow(QWidget *parent, bool gpioEnabled)
     : QMainWindow(parent)
     , ui(new Ui::MainWindow)
+    , m_gpioEnabled(gpioEnabled)
 {
 #ifdef Q_OS_WIN
     QTextCodec::setCodecForLocale(QTextCodec::codecForName("GBK"));
@@ -330,13 +407,39 @@ MainWindow::MainWindow(QWidget *parent)
     QTextCodec::setCodecForLocale(QTextCodec::codecForName("UTF-8"));
 #endif
 
+    applyChineseUiFont();
     ui->setupUi(this);
+    if (m_gpioEnabled) {
+        setupGpioWdtPanel();
+    }
     clear_all_line();
 
     // 初始化 CAN 测试界面（先尝试系统 SocketCAN，失败则回退到硬件库）
     initCAN();
 
     this->show();
+}
+
+void MainWindow::setupGpioWdtPanel()
+{
+    QDockWidget *dock = new QDockWidget(
+                QStringLiteral("GPIO / 看门狗控制"), this);
+    dock->setObjectName(QStringLiteral("gpioWdtDock"));
+    dock->setFeatures(QDockWidget::NoDockWidgetFeatures);
+    dock->setAllowedAreas(Qt::RightDockWidgetArea);
+    dock->setMinimumWidth(620);
+
+    GpioWdtWindow *gpioPanel = new GpioWdtWindow(dock);
+    gpioPanel->setObjectName(QStringLiteral("gpioWdtPanel"));
+    dock->setWidget(gpioPanel);
+
+    addDockWidget(Qt::RightDockWidgetArea, dock);
+    resizeDocks(QList<QDockWidget *>() << dock,
+                QList<int>() << 650,
+                Qt::Horizontal);
+
+    setMinimumSize(1340, 591);
+    resize(1380, 591);
 }
 
 
@@ -784,7 +887,7 @@ void MainWindow::initDynamicCanTests()
     mainLayout->setVerticalSpacing(8);
 
     if (rows.isEmpty()) {
-        QLabel *noCanLabel = new QLabel("⚠️ 未检测到可用的 CAN 接口");
+        QLabel *noCanLabel = new QLabel("[未检测] 未检测到可用的 CAN 接口");
         noCanLabel->setStyleSheet("color: #E53935; font-weight: bold; font-size: 14px;");
         mainLayout->addWidget(noCanLabel, 0, 0, 1, 2, Qt::AlignLeft);
         return;
@@ -897,7 +1000,7 @@ void MainWindow::performCanHandshake(const CanTestRow &testRow)
         int sock = socket(PF_CAN, SOCK_RAW, CAN_RAW);
         if (sock < 0) {
             display->setStyleSheet("background-color: #ffcccc; color: red;");
-            display->setText("❌ 创建 Socket 失败");
+            display->setText("[失败] 创建 Socket 失败");
             return;
         }
 
@@ -905,7 +1008,7 @@ void MainWindow::performCanHandshake(const CanTestRow &testRow)
         strcpy(ifr.ifr_name, ifaceName.toStdString().c_str());
         if (ioctl(sock, SIOCGIFINDEX, &ifr) < 0) {
             display->setStyleSheet("background-color: #ffcccc; color: red;");
-            display->setText("❌ 获取接口索引失败");
+            display->setText("[失败] 获取接口索引失败");
             ::close(sock);
             return;
         }
@@ -917,7 +1020,7 @@ void MainWindow::performCanHandshake(const CanTestRow &testRow)
 
         if (bind(sock, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
             display->setStyleSheet("background-color: #ffcccc; color: red;");
-            display->setText("❌ 绑定 Socket 失败");
+            display->setText("[失败] 绑定 Socket 失败");
             ::close(sock);
             return;
         }
@@ -942,7 +1045,7 @@ void MainWindow::performCanHandshake(const CanTestRow &testRow)
 
             if (write(sock, &txFrame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
                 display->setStyleSheet("background-color: #ffcccc; color: red;");
-                display->setText(QString("❌ 第%1轮发送失败").arg(round));
+                display->setText(QString("[失败] 第%1轮发送失败").arg(round));
                 ::close(sock);
                 return;
             }
@@ -957,7 +1060,7 @@ void MainWindow::performCanHandshake(const CanTestRow &testRow)
             {
                 if (totalTimer.elapsed() >= TOTAL_TIMEOUT_MS) {
                     display->setStyleSheet("background-color: #ffcccc; color: red;");
-                    display->setText("⏱️ 总超时2秒，测试中止！");
+                    display->setText("[超时] 总超时2秒，测试中止");
                     ::close(sock);
                     return;
                 }
@@ -979,7 +1082,7 @@ void MainWindow::performCanHandshake(const CanTestRow &testRow)
 
             if (!replyReceived) {
                 display->setStyleSheet("background-color: #ffcccc; color: red;");
-                display->setText(QString("❌ 第%1轮超时无回复").arg(round));
+                display->setText(QString("[失败] 第%1轮无回复").arg(round));
                 ::close(sock);
                 return;
             }
@@ -987,7 +1090,7 @@ void MainWindow::performCanHandshake(const CanTestRow &testRow)
 
         ::close(sock);
         display->setStyleSheet("background-color: #ccffcc; color: green; font-weight: bold;");
-        display->setText("🎉 握手成功！10轮全部完成");
+        display->setText("[成功] 握手完成");
 #else
         // Windows 模拟测试
         QElapsedTimer dummyTimer;
@@ -998,7 +1101,7 @@ void MainWindow::performCanHandshake(const CanTestRow &testRow)
             dummyTimer.restart();
         }
         display->setStyleSheet("background-color: #ccffcc; color: green; font-weight: bold;");
-        display->setText("🎉 (模拟)握手成功！10轮全部完成");
+        display->setText("[成功] 模拟握手完成");
 #endif
         return;
     }
@@ -1091,7 +1194,7 @@ void MainWindow::performCanHandshake(const CanTestRow &testRow)
         }
 
         if(!sendFrame(&txFrame)) {
-            display->setText(QString("❌ 第%1轮发送失败").arg(round));
+            display->setText(QString("[失败] 第%1轮发送失败").arg(round));
             return;
         }
 
@@ -1102,7 +1205,7 @@ void MainWindow::performCanHandshake(const CanTestRow &testRow)
         while(roundTimer.elapsed() < ROUND_TIMEOUT_MS)
         {
             if(totalTimer.elapsed() >= TOTAL_TIMEOUT_MS) {
-                display->setText("⏱️ 总超时2秒！");
+                display->setText("[超时] 总超时2秒");
                 return;
             }
 
@@ -1118,13 +1221,13 @@ void MainWindow::performCanHandshake(const CanTestRow &testRow)
         }
 
         if(!replyReceived) {
-            display->setText(QString("❌ 第%1轮超时无回复").arg(round));
+            display->setText(QString("[失败] 第%1轮无回复").arg(round));
             return;
         }
     }
 
     display->setStyleSheet("background-color: green;");
-    display->setText("🎉 握手成功！10轮全部完成");
+    display->setText("[成功] 握手完成");
 }
 
 // 动态 CAN 按钮统一槽函数

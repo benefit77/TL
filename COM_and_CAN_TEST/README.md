@@ -31,21 +31,69 @@ make -j$(nproc)
 
 ---
 
-## 运行
+## GitHub Actions 自动构建
 
-### 方式一：Offscreen 模式（推荐，纯命令行）
+工作流位于仓库根目录的 `.github/workflows/com-can-test.yml`，推送或提交 Pull
+Request 时会生成以下制品：
 
-```bash
-QT_QPA_PLATFORM=offscreen ./COM_and_RJ45_TEST
+- `COM_and_RJ45_TEST-ubuntu20.04-x86_64-AppImage`：在 Ubuntu 20.04 中编译并打包。
+- `COM_and_RJ45_TEST-centos7-x86_64-AppImage`：在 CentOS 7.9 中编译并打包，
+  用于兼容 CentOS 7.9 以及更新的 Ubuntu 系统。
+- `COM_and_RJ45_TEST-windows-x64`：使用 Qt 5.15.2 MinGW 64 位构建，包含
+  `windeployqt` 生成的运行时、`COM_and_CAN_TEST.ini` 和 WinRing0 驱动。
+
+最低构建基线：
+
+```text
+Ubuntu 20.04 / Qt 5.12
+CentOS 7.9 / Qt 5.9
+Windows x64 / Qt 5.15 MinGW
 ```
 
-> 程序在后台静默运行，看不到窗口。**但默认需要手动点击按钮才执行测试**，如需自动测试请参见下方 CLI 模式说明。
+CentOS 7.9 的 AppImage 使用旧 glibc 环境构建，是同时提供给 CentOS 7.9 和
+Ubuntu 的推荐 Linux 发布包。没有 FUSE 的服务器可这样运行：
 
-### 方式二：Xvfb 虚拟显示
+```bash
+APPIMAGE_EXTRACT_AND_RUN=1 ./COM_and_RJ45_TEST-centos7-x86_64.AppImage --tui
+```
+
+---
+
+## 运行
+
+### 方式一：终端交互模式（推荐，纯命令行）
+
+```bash
+./COM_and_RJ45_TEST
+```
+
+终端模式不会创建 GUI 窗口，也不需要 X11、Wayland、WSLg 或 Qt 图形平台。
+菜单中可以扫描并测试串口、探测和测试 CAN 通道，以及控制 GPIO 和看门狗。
+
+在 Ubuntu Server Live、SSH 或没有 `DISPLAY` 的系统中，直接运行程序也会
+自动进入终端模式。在 WSL2 中为了避免图形界面字体问题，也默认进入终端模式。
+需要显式打开图形界面时使用：
+
+```bash
+./COM_and_RJ45_TEST --gui
+./COM_and_RJ45_TEST --tui
+```
+
+也可以继续使用 `QT_QPA_PLATFORM=offscreen`，程序会自动切换到终端模式。
+
+### 方式二：图形界面
+
+在 Windows 或普通 Linux 桌面环境中直接运行：
+
+```bash
+./COM_and_RJ45_TEST
+```
+
+需要远程查看图形界面时可以使用 Xvfb：
 
 ```bash
 sudo apt install xvfb
-xvfb-run ./COM_and_RJ45_TEST
+xvfb-run ./COM_and_RJ45_TEST --gui
 ```
 
 ---
@@ -153,6 +201,58 @@ EOF
 sudo udevadm control --reload-rules
 sudo udevadm trigger
 ```
+
+---
+
+## GPIO 与看门狗测试
+
+程序默认只在检测到受支持的 GPIO 硬件时显示 GPIO/看门狗功能。
+
+Linux 下满足以下任一条件时显示：
+
+- 检测到 `/dev/hzx_gpio`。
+- 在程序目录或系统模块目录找到 `sio_gpio.ko`。
+
+Windows 下会读取 BIOS/SMBIOS 主板型号，只对已支持的
+`(C19,C43,C58,C81)`、`C110`、`C365`、`TL670`、`C641` 主板显示。
+其他主板默认隐藏，不会初始化 WinRing0。
+
+不满足条件时，GUI 会隐藏右侧面板，TUI 会隐藏 GPIO 菜单。可以使用
+`--gpio` 强制显示，或使用 `--no-gpio` 强制隐藏：
+
+```bash
+./COM_and_RJ45_TEST --gpio
+./COM_and_RJ45_TEST --no-gpio
+```
+
+程序目录中的 `COM_and_CAN_TEST.ini` 可以作为部署兜底配置：
+
+```ini
+[GPIO]
+# auto: 自动检测；show: 始终显示；hide: 始终隐藏
+mode=auto
+
+# Windows 型号识别兜底：
+# c19_c43_c58_c81 / c110 / c365 / tl670 / c641 / auto
+windows_profile=auto
+```
+
+也可以使用环境变量 `COM_CAN_TEST_CONFIG=/path/to/file.ini` 指定其他配置文件。
+优先级从高到低为：命令行参数、环境变量、配置文件、自动硬件检测。
+
+支持该功能时，串口测试区域右侧会显示独立的“GPIO / 看门狗控制”面板，包含：
+
+- 4 路数字输出和 4 路数字输入状态。
+- 看门狗超时时间设置、启动、停止和手动/自动喂狗。
+
+Linux 后端使用 `/dev/hzx_gpio` 和 `/dev/hzx_wdt`（或 `/dev/watchdog`）。
+如果系统中有匹配内核的 `sio_gpio.ko`，程序会尝试自动加载。
+
+Windows 后端使用项目内的 `libsiogpio` 和 WinRing0。Windows 构建会通过
+`qmake` 自动把 `WinRing0x64.sys`、`WinRing0x86.sys` 复制到可执行文件目录；
+运行时需要根据主板型号选择正确配置，并以管理员身份启动。
+
+详细说明见 [gpiowdt/README.md](gpiowdt/README.md)。
 
 ---
 
