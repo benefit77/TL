@@ -95,7 +95,7 @@ jobs:
               cp "$legacy" "$destination"
             else
               printf '请将对应的 Linux x86_64 厂商库放入此目录。\n' \
-                > "${destination}.README.txt"
+                > "$(dirname "${destination}")/README.txt"
             fi
           }
 
@@ -117,8 +117,10 @@ jobs:
             "${PACKAGE_ROOT}/can/linux/tl/libucan2_dev2.so"
 
           tar -C dist/package -czf "dist/${PACKAGE_NAME}.tar.gz" "${PACKAGE_NAME}"
-          tar -tzf "dist/${PACKAGE_NAME}.tar.gz" | grep -q \
-            "${PACKAGE_NAME}/COM_and_RJ45_TEST-linux-x86_64.AppImage"
+          tar -tzf "dist/${PACKAGE_NAME}.tar.gz" > dist/linux-package-files.txt
+          grep -Fx \
+            "${PACKAGE_NAME}/COM_and_RJ45_TEST-linux-x86_64.AppImage" \
+            dist/linux-package-files.txt >/dev/null
 
       - name: Upload Linux package
         uses: actions/upload-artifact@v4
