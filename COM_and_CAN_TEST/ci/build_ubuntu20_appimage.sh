@@ -10,6 +10,7 @@ OUTPUT_NAME="COM_and_RJ45_TEST-ubuntu20.04-x86_64.AppImage"
 
 apt-get update
 apt-get install -y --no-install-recommends \
+    build-essential \
     ca-certificates \
     curl \
     file \

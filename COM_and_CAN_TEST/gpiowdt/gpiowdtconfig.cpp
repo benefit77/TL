@@ -56,7 +56,7 @@ QStringList configCandidates()
 {
     QStringList candidates;
     const QString explicitPath =
-            qEnvironmentVariable("COM_CAN_TEST_CONFIG").trimmed();
+            QString::fromLocal8Bit(qgetenv("COM_CAN_TEST_CONFIG")).trimmed();
     if (!explicitPath.isEmpty()) {
         candidates.append(QFileInfo(explicitPath).absoluteFilePath());
     }

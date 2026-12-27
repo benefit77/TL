@@ -55,9 +55,9 @@ int main(int argc, char *argv[])
             return 0;
         }
     }
-    if (gpioOverride == 0 && qEnvironmentVariableIsSet("COM_CAN_TEST_NO_GPIO")) {
-        const QString value =
-                qEnvironmentVariable("COM_CAN_TEST_NO_GPIO").trimmed().toLower();
+    if (gpioOverride == 0 && !qgetenv("COM_CAN_TEST_NO_GPIO").isEmpty()) {
+        const QString value = QString::fromLocal8Bit(
+                    qgetenv("COM_CAN_TEST_NO_GPIO")).trimmed().toLower();
         if (value == QStringLiteral("1")
                 || value == QStringLiteral("true")
                 || value == QStringLiteral("yes")) {
@@ -74,10 +74,10 @@ int main(int argc, char *argv[])
 #else
     const bool hasDisplay = !offscreenPlatform
             && (!qtPlatform.isEmpty()
-                || !qEnvironmentVariableIsEmpty("DISPLAY")
-                || !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY"));
-    const bool isWsl = !qEnvironmentVariableIsEmpty("WSL_DISTRO_NAME")
-            || !qEnvironmentVariableIsEmpty("WSL_INTEROP");
+                || !qgetenv("DISPLAY").isEmpty()
+                || !qgetenv("WAYLAND_DISPLAY").isEmpty());
+    const bool isWsl = !qgetenv("WSL_DISTRO_NAME").isEmpty()
+            || !qgetenv("WSL_INTEROP").isEmpty();
 #endif
     const auto shouldShowGpio = [&]() {
         if (gpioOverride > 0) {
