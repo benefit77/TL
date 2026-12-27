@@ -84,32 +84,55 @@ copy_optional()
     fi
 }
 
-copy_from_can()
+copy_can_shared_libraries()
 {
-    local canonical="$1"
-    local legacy="$2"
-    local destination="$3"
-    if [[ -f "$canonical" ]]; then
-        copy_optional "$canonical" "$destination"
-    else
-        copy_optional "$legacy" "$destination"
+    local source_dir="$1"
+    local destination_dir="$2"
+    if [[ ! -d "$source_dir" ]]; then
+        return
+    fi
+
+    while IFS= read -r -d '' source; do
+        local base
+        base="$(basename "$source")"
+        install -m 0755 "$source" "$destination_dir/$base"
+        echo "已打包 CAN 库 $base"
+    done < <(find "$source_dir" -maxdepth 1 \
+        \( -type f -o -type l \) \
+        \( -name '*.so' -o -name '*.so.*' \) \
+        -print0)
+}
+
+copy_legacy_library_if_missing()
+{
+    local source="$1"
+    local destination="$2"
+    if [[ -f "$source" && ! -f "$destination" ]]; then
+        copy_optional "$source" "$destination"
     fi
 }
 
-copy_from_can \
-    "$PROJECT_DIR/can/linux/cx/libcontrolcan.so" \
+copy_can_shared_libraries \
+    "$PROJECT_DIR/can/linux/cx" \
+    "$APPDIR/usr/bin/cx"
+copy_legacy_library_if_missing \
     "$PROJECT_DIR/cx/libcontrolcan.so" \
     "$APPDIR/usr/bin/cx/libcontrolcan.so"
-copy_from_can \
-    "$PROJECT_DIR/can/linux/zy/libusbcan.so" \
+
+copy_can_shared_libraries \
+    "$PROJECT_DIR/can/linux/zy" \
+    "$APPDIR/usr/bin/zy"
+copy_legacy_library_if_missing \
     "$PROJECT_DIR/zy/libusbcan.so" \
     "$APPDIR/usr/bin/zy/libusbcan.so"
-copy_from_can \
-    "$PROJECT_DIR/can/linux/tl/libucan2.so" \
+
+copy_can_shared_libraries \
+    "$PROJECT_DIR/can/linux/tl" \
+    "$APPDIR/usr/bin/libucan2"
+copy_legacy_library_if_missing \
     "$PROJECT_DIR/libucan2/libucan2.so" \
     "$APPDIR/usr/bin/libucan2/libucan2.so"
-copy_from_can \
-    "$PROJECT_DIR/can/linux/tl/libucan2_dev2.so" \
+copy_legacy_library_if_missing \
     "$PROJECT_DIR/libucan2/libucan2_dev2.so" \
     "$APPDIR/usr/bin/libucan2/libucan2_dev2.so"
 copy_optional "$PROJECT_DIR/sio_gpio.ko" \
@@ -151,7 +174,7 @@ cp "$ICON_FILE" "$APPDIR/$APP_NAME.png"
 
 cat > "$APPDIR/apprun-hooks/10-bundled-libraries.sh" <<'EOF'
 appdir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-export LD_LIBRARY_PATH="$appdir/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export LD_LIBRARY_PATH="$appdir/usr/lib:$appdir/usr/bin/cx:$appdir/usr/bin/zy:$appdir/usr/bin/libucan2${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 EOF
 
 echo "使用 linuxdeploy 收集 Qt 和系统依赖..."

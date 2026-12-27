@@ -44,6 +44,9 @@ jobs:
       - name: Build in CentOS 7.9 container
         run: |
           set -euo pipefail
+          # 先由 runner 用户创建 dist；容器内 root 后续只会写入其子目录，
+          # 这样发布打包步骤仍可在 dist 根目录创建压缩包。
+          mkdir -p dist
           docker pull quay.io/centos/centos:centos7.9.2009
           docker run --rm \
             -v "$GITHUB_WORKSPACE:/workspace" \
@@ -85,38 +88,39 @@ jobs:
           cp COM_and_CAN_TEST/COM_and_CAN_TEST.ini "${PACKAGE_ROOT}/"
           cp COM_and_CAN_TEST/README.md "${PACKAGE_ROOT}/"
           cp COM_and_CAN_TEST/can/README.md "${PACKAGE_ROOT}/can/"
-          cp COM_and_CAN_TEST/can/linux/README.md "${PACKAGE_ROOT}/can/linux/"
+          cp -a COM_and_CAN_TEST/can/linux/. "${PACKAGE_ROOT}/can/linux/"
 
-          stage_linux_can_library() {
-            local canonical="$1"
-            local legacy="$2"
-            local destination="$3"
-            if [[ -f "$canonical" ]]; then
-              cp "$canonical" "$destination"
-            elif [[ -f "$legacy" ]]; then
-              cp "$legacy" "$destination"
-            else
-              printf '请将对应的 Linux x86_64 厂商库放入此目录。\n' \
-                > "$(dirname "${destination}")/README.txt"
+          stage_legacy_library() {
+            local source="$1"
+            local destination="$2"
+            if [[ -f "$source" && ! -f "$destination" ]]; then
+              cp "$source" "$destination"
             fi
           }
 
-          stage_linux_can_library \
-            COM_and_CAN_TEST/can/linux/cx/libcontrolcan.so \
+          stage_legacy_library \
             COM_and_CAN_TEST/cx/libcontrolcan.so \
             "${PACKAGE_ROOT}/can/linux/cx/libcontrolcan.so"
-          stage_linux_can_library \
-            COM_and_CAN_TEST/can/linux/zy/libusbcan.so \
+          stage_legacy_library \
             COM_and_CAN_TEST/zy/libusbcan.so \
             "${PACKAGE_ROOT}/can/linux/zy/libusbcan.so"
-          stage_linux_can_library \
-            COM_and_CAN_TEST/can/linux/tl/libucan2.so \
+          stage_legacy_library \
             COM_and_CAN_TEST/libucan2/libucan2.so \
             "${PACKAGE_ROOT}/can/linux/tl/libucan2.so"
-          stage_linux_can_library \
-            COM_and_CAN_TEST/can/linux/tl/libucan2_dev2.so \
+          stage_legacy_library \
             COM_and_CAN_TEST/libucan2/libucan2_dev2.so \
             "${PACKAGE_ROOT}/can/linux/tl/libucan2_dev2.so"
+
+          for required_library in \
+            can/linux/cx/libcontrolcan.so \
+            can/linux/zy/libusbcan.so \
+            can/linux/tl/libucan2.so \
+            can/linux/tl/libucan2_dev2.so; do
+            if [[ ! -f "${PACKAGE_ROOT}/${required_library}" ]]; then
+              printf '请将对应的 Linux x86_64 厂商库放入此目录。\n' \
+                > "$(dirname "${PACKAGE_ROOT}/${required_library}")/README.txt"
+            fi
+          done
 
           test -x "${PACKAGE_ROOT}/COM_and_RJ45_TEST-linux-x86_64.AppImage"
           tar -C "${PACKAGE_PARENT}" -czf "dist/${PACKAGE_NAME}.tar.gz" "${PACKAGE_NAME}"
