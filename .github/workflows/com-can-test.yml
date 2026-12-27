@@ -72,6 +72,7 @@ jobs:
       - name: Package Linux AppImage and dependencies
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error title=Linux package failed::line ${LINENO}, exit ${rc}"; exit ${rc}' ERR
           PACKAGE_NAME="COM_and_RJ45_TEST-linux-x86_64"
           PACKAGE_ROOT="dist/package/${PACKAGE_NAME}"
           mkdir -p \
