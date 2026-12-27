@@ -36,9 +36,8 @@ make -j$(nproc)
 工作流位于仓库根目录的 `.github/workflows/com-can-test.yml`，推送或提交 Pull
 Request 时会生成以下制品：
 
-- `COM_and_RJ45_TEST-ubuntu20.04-x86_64-AppImage`：在 Ubuntu 20.04 中编译并打包。
-- `COM_and_RJ45_TEST-centos7-x86_64-AppImage`：在 CentOS 7.9 中编译并打包，
-  用于兼容 CentOS 7.9 以及更新的 Ubuntu 系统。
+- `COM_and_RJ45_TEST-linux-x86_64-AppImage`：唯一的 Linux 通用包，在 CentOS 7.9
+  中构建，并自动在 CentOS 7.9、Ubuntu 18.04、Ubuntu 20.04 中验证启动。
 - `COM_and_RJ45_TEST-windows-x64`：使用 Qt 5.15.2 MinGW 64 位构建，包含
   `windeployqt` 生成的运行时、`COM_and_CAN_TEST.ini` 和 WinRing0 驱动。
 
@@ -50,12 +49,12 @@ CentOS 7.9 / Qt 5.9
 Windows x64 / Qt 5.15 MinGW
 ```
 
-CentOS 7.9 的 AppImage 使用旧 glibc 环境构建，是同时提供给 CentOS 7.9 和
-Ubuntu 的推荐 Linux 发布包，并同时在 Ubuntu 18.04/glibc 2.27 环境中执行
-启动验证。没有 FUSE 的服务器可这样运行：
+Linux 只发布一个 AppImage。它使用 CentOS 7.9 的旧 glibc 环境构建，
+因此同时兼容 CentOS 7.9、Ubuntu 18.04、Ubuntu 20.04 及更新版本。
+没有 FUSE 的服务器可这样运行：
 
 ```bash
-APPIMAGE_EXTRACT_AND_RUN=1 ./COM_and_RJ45_TEST-centos7-x86_64.AppImage --tui
+APPIMAGE_EXTRACT_AND_RUN=1 ./COM_and_RJ45_TEST-linux-x86_64.AppImage --tui
 ```
 
 ---

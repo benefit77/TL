@@ -18,13 +18,13 @@ permissions:
 
 jobs:
   ubuntu20:
-    name: Ubuntu 20.04 build + AppImage
+    name: Ubuntu 20.04 minimum build check
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build in Ubuntu 20.04 container
+      - name: Verify build in Ubuntu 20.04 container
         run: |
           set -euo pipefail
           docker pull ubuntu:20.04
@@ -32,17 +32,10 @@ jobs:
             -v "$GITHUB_WORKSPACE:/workspace" \
             -w /workspace/COM_and_CAN_TEST \
             ubuntu:20.04 \
-            bash /workspace/COM_and_CAN_TEST/ci/build_ubuntu20_appimage.sh
-
-      - name: Upload Ubuntu AppImage
-        uses: actions/upload-artifact@v4
-        with:
-          name: COM_and_RJ45_TEST-ubuntu20.04-x86_64-AppImage
-          path: dist/ubuntu20.04/*.AppImage
-          if-no-files-found: error
+            bash /workspace/COM_and_CAN_TEST/ci/verify_ubuntu20_build.sh
 
   centos7:
-    name: CentOS 7.9 build + portable AppImage
+    name: Linux portable AppImage + compatibility checks
     runs-on: ubuntu-22.04
     timeout-minutes: 40
     steps:
@@ -65,12 +58,21 @@ jobs:
           docker run --rm \
             -v "$GITHUB_WORKSPACE:/workspace" \
             ubuntu:18.04 \
-            bash -lc 'printf "0\n" | APPIMAGE_EXTRACT_AND_RUN=1 /workspace/dist/centos7/COM_and_RJ45_TEST-centos7-x86_64.AppImage --tui'
+            bash -lc 'printf "0\n" | APPIMAGE_EXTRACT_AND_RUN=1 /workspace/dist/centos7/COM_and_RJ45_TEST-linux-x86_64.AppImage --tui'
 
-      - name: Upload portable CentOS 7 AppImage
+      - name: Verify portable AppImage on Ubuntu 20.04
+        run: |
+          set -euo pipefail
+          docker pull ubuntu:20.04
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            ubuntu:20.04 \
+            bash -lc 'printf "0\n" | APPIMAGE_EXTRACT_AND_RUN=1 /workspace/dist/centos7/COM_and_RJ45_TEST-linux-x86_64.AppImage --tui'
+
+      - name: Upload universal Linux AppImage
         uses: actions/upload-artifact@v4
         with:
-          name: COM_and_RJ45_TEST-centos7-x86_64-AppImage
+          name: COM_and_RJ45_TEST-linux-x86_64-AppImage
           path: dist/centos7/*.AppImage
           if-no-files-found: error
 

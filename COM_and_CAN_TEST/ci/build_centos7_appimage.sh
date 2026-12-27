@@ -4,7 +4,7 @@ set -euo pipefail
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="${CENTOS_BUILD_DIR:-/tmp/com-can-test-centos7-build}"
 OUTPUT_DIR="${APPIMAGE_OUTPUT_DIR:-/workspace/dist/centos7}"
-OUTPUT_NAME="${APPIMAGE_OUTPUT_NAME:-COM_and_RJ45_TEST-centos7-x86_64.AppImage}"
+OUTPUT_NAME="${APPIMAGE_OUTPUT_NAME:-COM_and_RJ45_TEST-linux-x86_64.AppImage}"
 
 cat > /etc/yum.repos.d/CentOS-Base.repo <<'EOF'
 [base]
