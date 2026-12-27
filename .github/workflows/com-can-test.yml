@@ -74,7 +74,8 @@ jobs:
           set -euo pipefail
           trap 'rc=$?; echo "::error title=Linux package failed::line ${LINENO}, exit ${rc}"; exit ${rc}' ERR
           PACKAGE_NAME="COM_and_RJ45_TEST-linux-x86_64"
-          PACKAGE_ROOT="dist/package/${PACKAGE_NAME}"
+          PACKAGE_PARENT="$(mktemp -d "${RUNNER_TEMP}/com-can-test-package.XXXXXX")"
+          PACKAGE_ROOT="${PACKAGE_PARENT}/${PACKAGE_NAME}"
           mkdir -p \
             "${PACKAGE_ROOT}/can/linux/cx" \
             "${PACKAGE_ROOT}/can/linux/zy" \
@@ -118,7 +119,7 @@ jobs:
             "${PACKAGE_ROOT}/can/linux/tl/libucan2_dev2.so"
 
           test -x "${PACKAGE_ROOT}/COM_and_RJ45_TEST-linux-x86_64.AppImage"
-          tar -C dist/package -czf "dist/${PACKAGE_NAME}.tar.gz" "${PACKAGE_NAME}"
+          tar -C "${PACKAGE_PARENT}" -czf "dist/${PACKAGE_NAME}.tar.gz" "${PACKAGE_NAME}"
           tar -tzf "dist/${PACKAGE_NAME}.tar.gz" >/dev/null
 
       - name: Upload Linux package
