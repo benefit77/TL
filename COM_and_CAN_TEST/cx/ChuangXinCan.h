@@ -82,9 +82,15 @@ public:
         QString path = dllPath;
         if (path.isEmpty()) {
 #ifdef Q_OS_WIN
-            path = findLibFile("ControlCAN.dll", "cx");
+            path = findLibFile("ControlCAN.dll", "can/windows/cx");
+            if (path.isEmpty()) {
+                path = findLibFile("ControlCAN.dll", "cx");
+            }
 #else
-            path = findLibFile("libcontrolcan.so", "cx");
+            path = findLibFile("libcontrolcan.so", "can/linux/cx");
+            if (path.isEmpty()) {
+                path = findLibFile("libcontrolcan.so", "cx");
+            }
 #endif
             if (path.isEmpty()) {
                 // 兼容旧路径

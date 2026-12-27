@@ -36,10 +36,13 @@ make -j$(nproc)
 工作流位于仓库根目录的 `.github/workflows/com-can-test.yml`，推送或提交 Pull
 Request 时会生成以下制品：
 
-- `COM_and_RJ45_TEST-linux-x86_64-AppImage`：唯一的 Linux 通用包，在 CentOS 7.9
-  中构建，并自动在 CentOS 7.9、Ubuntu 18.04、Ubuntu 20.04 中验证启动。
+- `COM_and_RJ45_TEST-linux-x86_64`：Linux 压缩包，内含通用 AppImage、
+  `COM_and_CAN_TEST.ini`、说明文档和 `can/linux` 厂商库目录。AppImage 在
+  CentOS 7.9 中构建，并自动在 CentOS 7.9、Ubuntu 18.04、Ubuntu 20.04 中
+  验证启动。
 - `COM_and_RJ45_TEST-windows-x64`：使用 Qt 5.15.2 MinGW 64 位构建，包含
-  `windeployqt` 生成的运行时、`COM_and_CAN_TEST.ini` 和 WinRing0 驱动。
+  `windeployqt` 生成的运行时、`COM_and_CAN_TEST.ini`、WinRing0 驱动和
+  `can/windows` 厂商 DLL 目录。
 
 最低构建基线：
 
@@ -51,10 +54,24 @@ Windows x64 / Qt 5.15 MinGW
 
 Linux 只发布一个 AppImage。它使用 CentOS 7.9 的旧 glibc 环境构建，
 因此同时兼容 CentOS 7.9、Ubuntu 18.04、Ubuntu 20.04 及更新版本。
-没有 FUSE 的服务器可这样运行：
+解压 Linux 压缩包后，AppImage 位于包目录根部，厂商 `.so` 位于
+`can/linux/{cx,zy,tl}`。没有 FUSE 的服务器可这样运行：
 
 ```bash
 APPIMAGE_EXTRACT_AND_RUN=1 ./COM_and_RJ45_TEST-linux-x86_64.AppImage --tui
+```
+
+需要启用的 CAN 厂商库要求如下，详细说明见
+[can/README.md](can/README.md)：
+
+```text
+can/linux/cx/libcontrolcan.so
+can/linux/zy/libusbcan.so
+can/linux/tl/libucan2.so
+
+can/windows/cx/ControlCAN.dll
+can/windows/zy/ControlCAN.dll
+can/windows/tl/libucan2.dll
 ```
 
 ---

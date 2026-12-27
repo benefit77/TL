@@ -69,11 +69,62 @@ jobs:
             ubuntu:20.04 \
             bash -lc 'printf "0\n" | APPIMAGE_EXTRACT_AND_RUN=1 /workspace/dist/centos7/COM_and_RJ45_TEST-linux-x86_64.AppImage --tui'
 
-      - name: Upload universal Linux AppImage
+      - name: Package Linux AppImage and dependencies
+        run: |
+          set -euo pipefail
+          PACKAGE_NAME="COM_and_RJ45_TEST-linux-x86_64"
+          PACKAGE_ROOT="dist/package/${PACKAGE_NAME}"
+          mkdir -p \
+            "${PACKAGE_ROOT}/can/linux/cx" \
+            "${PACKAGE_ROOT}/can/linux/zy" \
+            "${PACKAGE_ROOT}/can/linux/tl"
+
+          cp dist/centos7/COM_and_RJ45_TEST-linux-x86_64.AppImage "${PACKAGE_ROOT}/"
+          cp COM_and_CAN_TEST/COM_and_CAN_TEST.ini "${PACKAGE_ROOT}/"
+          cp COM_and_CAN_TEST/README.md "${PACKAGE_ROOT}/"
+          cp COM_and_CAN_TEST/can/README.md "${PACKAGE_ROOT}/can/"
+          cp COM_and_CAN_TEST/can/linux/README.md "${PACKAGE_ROOT}/can/linux/"
+
+          stage_linux_can_library() {
+            local canonical="$1"
+            local legacy="$2"
+            local destination="$3"
+            if [[ -f "$canonical" ]]; then
+              cp "$canonical" "$destination"
+            elif [[ -f "$legacy" ]]; then
+              cp "$legacy" "$destination"
+            else
+              printf '请将对应的 Linux x86_64 厂商库放入此目录。\n' \
+                > "${destination}.README.txt"
+            fi
+          }
+
+          stage_linux_can_library \
+            COM_and_CAN_TEST/can/linux/cx/libcontrolcan.so \
+            COM_and_CAN_TEST/cx/libcontrolcan.so \
+            "${PACKAGE_ROOT}/can/linux/cx/libcontrolcan.so"
+          stage_linux_can_library \
+            COM_and_CAN_TEST/can/linux/zy/libusbcan.so \
+            COM_and_CAN_TEST/zy/libusbcan.so \
+            "${PACKAGE_ROOT}/can/linux/zy/libusbcan.so"
+          stage_linux_can_library \
+            COM_and_CAN_TEST/can/linux/tl/libucan2.so \
+            COM_and_CAN_TEST/libucan2/libucan2.so \
+            "${PACKAGE_ROOT}/can/linux/tl/libucan2.so"
+          stage_linux_can_library \
+            COM_and_CAN_TEST/can/linux/tl/libucan2_dev2.so \
+            COM_and_CAN_TEST/libucan2/libucan2_dev2.so \
+            "${PACKAGE_ROOT}/can/linux/tl/libucan2_dev2.so"
+
+          tar -C dist/package -czf "dist/${PACKAGE_NAME}.tar.gz" "${PACKAGE_NAME}"
+          tar -tzf "dist/${PACKAGE_NAME}.tar.gz" | grep -q \
+            "${PACKAGE_NAME}/COM_and_RJ45_TEST-linux-x86_64.AppImage"
+
+      - name: Upload Linux package
         uses: actions/upload-artifact@v4
         with:
-          name: COM_and_RJ45_TEST-linux-x86_64-AppImage
-          path: dist/centos7/*.AppImage
+          name: COM_and_RJ45_TEST-linux-x86_64
+          path: dist/COM_and_RJ45_TEST-linux-x86_64.tar.gz
           if-no-files-found: error
 
   windows:
@@ -106,7 +157,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p dist/windows/cx dist/windows/zy
+          mkdir -p \
+            dist/windows/can/windows/cx \
+            dist/windows/can/windows/zy \
+            dist/windows/can/windows/tl
           cp build/windows/COM_and_RJ45_TEST.exe dist/windows/
           cp COM_and_CAN_TEST/COM_and_CAN_TEST.ini dist/windows/
           cp COM_and_CAN_TEST/gpiowdt/third_party/winring0/WinRing0x64.sys dist/windows/
@@ -119,9 +173,40 @@ jobs:
             dist/windows/COM_and_RJ45_TEST.exe
 
           test -f dist/windows/platforms/qwindows.dll
-          printf 'Windows CAN driver directory\n' > dist/windows/cx/README.txt
-          printf 'Windows CAN driver directory\n' > dist/windows/zy/README.txt
           cp COM_and_CAN_TEST/README.md dist/windows/README.md
+          cp COM_and_CAN_TEST/can/README.md dist/windows/can/README.md
+          cp COM_and_CAN_TEST/can/windows/README.md dist/windows/can/windows/README.md
+
+          for can_dir in cx zy tl; do
+            if compgen -G "COM_and_CAN_TEST/can/windows/${can_dir}/*" >/dev/null; then
+              cp -R "COM_and_CAN_TEST/can/windows/${can_dir}/." \
+                "dist/windows/can/windows/${can_dir}/"
+            fi
+          done
+
+          if [[ -f COM_and_CAN_TEST/cx/ControlCAN.dll && \
+                ! -f dist/windows/can/windows/cx/ControlCAN.dll ]]; then
+            cp COM_and_CAN_TEST/cx/ControlCAN.dll dist/windows/can/windows/cx/
+          fi
+          if [[ -f COM_and_CAN_TEST/zy/ControlCAN.dll && \
+                ! -f dist/windows/can/windows/zy/ControlCAN.dll ]]; then
+            cp COM_and_CAN_TEST/zy/ControlCAN.dll dist/windows/can/windows/zy/
+          fi
+          if [[ -f COM_and_CAN_TEST/libucan2/libucan2.dll && \
+                ! -f dist/windows/can/windows/tl/libucan2.dll ]]; then
+            cp COM_and_CAN_TEST/libucan2/libucan2.dll dist/windows/can/windows/tl/
+          fi
+
+          for required_dll in \
+            can/windows/cx/ControlCAN.dll \
+            can/windows/zy/ControlCAN.dll \
+            can/windows/tl/libucan2.dll; do
+            if [[ ! -f "dist/windows/${required_dll}" ]]; then
+              package_dir="$(dirname "${required_dll}")"
+              printf '请将对应的 Windows x64 厂商 DLL 放入此目录。\n' \
+                > "dist/windows/${package_dir}/README.txt"
+            fi
+          done
 
           cd dist/windows
           7z a -tzip ../COM_and_RJ45_TEST-windows-x64.zip .

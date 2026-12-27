@@ -75,8 +75,15 @@ bool LibUcan2Loader::load()
     const QString libName = QStringLiteral("libucan2.so");
 #endif
 
-    // 搜索路径：AppImage 目录 → app 目录 → libucan2/ 子目录
-    QString libPath = findLibFile(libName, "libucan2");
+    // 统一发布目录优先，同时兼容旧版 libucan2/ 子目录。
+#ifdef Q_OS_WIN
+    const QString platformCanDir = QStringLiteral("can/windows/tl");
+#else
+    const QString platformCanDir = QStringLiteral("can/linux/tl");
+#endif
+    QString libPath = findLibFile(libName, platformCanDir);
+    if (libPath.isEmpty())
+        libPath = findLibFile(libName, "libucan2");
     if (libPath.isEmpty())
         libPath = findLibFile(libName);
 

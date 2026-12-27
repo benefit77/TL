@@ -81,9 +81,15 @@ public:
             path = dllPath;
         } else {
 #ifdef Q_OS_WIN
-            path = findLibFile("ControlCAN.dll", "zy");
+            path = findLibFile("ControlCAN.dll", "can/windows/zy");
+            if (path.isEmpty()) {
+                path = findLibFile("ControlCAN.dll", "zy");
+            }
 #else
-            path = findLibFile("libusbcan.so", "zy");
+            path = findLibFile("libusbcan.so", "can/linux/zy");
+            if (path.isEmpty()) {
+                path = findLibFile("libusbcan.so", "zy");
+            }
 #endif
             if (path.isEmpty()) {
                 QString basePath = QCoreApplication::applicationDirPath();

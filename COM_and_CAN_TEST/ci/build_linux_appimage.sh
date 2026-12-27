@@ -84,13 +84,33 @@ copy_optional()
     fi
 }
 
-copy_optional "$PROJECT_DIR/cx/libcontrolcan.so" \
+copy_from_can()
+{
+    local canonical="$1"
+    local legacy="$2"
+    local destination="$3"
+    if [[ -f "$canonical" ]]; then
+        copy_optional "$canonical" "$destination"
+    else
+        copy_optional "$legacy" "$destination"
+    fi
+}
+
+copy_from_can \
+    "$PROJECT_DIR/can/linux/cx/libcontrolcan.so" \
+    "$PROJECT_DIR/cx/libcontrolcan.so" \
     "$APPDIR/usr/bin/cx/libcontrolcan.so"
-copy_optional "$PROJECT_DIR/zy/libusbcan.so" \
+copy_from_can \
+    "$PROJECT_DIR/can/linux/zy/libusbcan.so" \
+    "$PROJECT_DIR/zy/libusbcan.so" \
     "$APPDIR/usr/bin/zy/libusbcan.so"
-copy_optional "$PROJECT_DIR/libucan2/libucan2.so" \
+copy_from_can \
+    "$PROJECT_DIR/can/linux/tl/libucan2.so" \
+    "$PROJECT_DIR/libucan2/libucan2.so" \
     "$APPDIR/usr/bin/libucan2/libucan2.so"
-copy_optional "$PROJECT_DIR/libucan2/libucan2_dev2.so" \
+copy_from_can \
+    "$PROJECT_DIR/can/linux/tl/libucan2_dev2.so" \
+    "$PROJECT_DIR/libucan2/libucan2_dev2.so" \
     "$APPDIR/usr/bin/libucan2/libucan2_dev2.so"
 copy_optional "$PROJECT_DIR/sio_gpio.ko" \
     "$APPDIR/usr/bin/sio_gpio.ko"

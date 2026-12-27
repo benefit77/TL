@@ -16,6 +16,7 @@ AppDir/
 *.a
 *.lib
 *.dll
+!can/windows/**/*.dll
 
 # ---- Qt 自动生成文件 (由 qmake/uic/moc 产生) ----
 Makefile
