@@ -44,6 +44,9 @@ Request 时会生成以下制品：
   `windeployqt` 生成的运行时、`COM_and_CAN_TEST.ini`、WinRing0 驱动和
   `can/windows` 厂商 DLL 目录。
 
+Linux 包还会附带 `u4282/linux/libSvApi.so`，Windows 包会附带
+`u4282/windows/SvApiLibx64.dll`，用于 U4282 机器的 TCA9554 GPIO。
+
 最低构建基线：
 
 ```text
@@ -229,9 +232,11 @@ Linux 下满足以下任一条件时显示：
 
 - 检测到 `/dev/hzx_gpio`。
 - 在程序目录或系统模块目录找到 `sio_gpio.ko`。
+- BIOS/DMI 主板型号包含 `U4282`，此时自动使用 TCA9554 GPIO 后端。
 
 Windows 下会读取 BIOS/SMBIOS 主板型号，只对已支持的
-`(C19,C43,C58,C81)`、`C110`、`C365`、`TL670`、`C641` 主板显示。
+`(C19,C43,C58,C81)`、`C110`、`C365`、`TL670`、`C641` 主板显示；识别到
+`U4282` 时自动切换到 TCA9554 GPIO 后端。
 其他主板默认隐藏，不会初始化 WinRing0。
 
 不满足条件时，GUI 会隐藏右侧面板，TUI 会隐藏 GPIO 菜单。可以使用
@@ -252,9 +257,15 @@ mode=auto
 # Windows 型号识别兜底：
 # c19_c43_c58_c81 / c110 / c365 / tl670 / c641 / auto
 windows_profile=auto
+
+# U4282 TCA9554 后端：
+# auto / tca9554 / off
+u4282=auto
 ```
 
 也可以使用环境变量 `COM_CAN_TEST_CONFIG=/path/to/file.ini` 指定其他配置文件。
+临时指定 U4282 后端可使用 `COM_CAN_TEST_U4282=tca9554` 或
+`COM_CAN_TEST_U4282=off`。
 优先级从高到低为：命令行参数、环境变量、配置文件、自动硬件检测。
 
 支持该功能时，串口测试区域右侧会显示独立的“GPIO / 看门狗控制”面板，包含：
@@ -269,7 +280,15 @@ Windows 后端使用项目内的 `libsiogpio` 和 WinRing0。Windows 构建会�
 `qmake` 自动把 `WinRing0x64.sys`、`WinRing0x86.sys` 复制到可执行文件目录；
 运行时需要根据主板型号选择正确配置，并以管理员身份启动。
 
+U4282 后端通过信步 `SvApiLib` 访问 SMBus 地址 `0x40` 上的 TCA9554：
+
+- DI1..DI4 对应 bit 7..4，只读并每 200 ms 刷新。
+- DO1..DO4 对应 bit 3..0，点击即可翻转输出。
+- Linux 必须以 root/sudo 运行，Windows 必须以管理员身份运行并安装厂商驱动。
+- U4282 没有独立看门狗通道，因此看门狗区域会自动隐藏。
+
 详细说明见 [gpiowdt/README.md](gpiowdt/README.md)。
+U4282 接入与配置说明见 [u4282/README.md](u4282/README.md)。
 
 ---
 

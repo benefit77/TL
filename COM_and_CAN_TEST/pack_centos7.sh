@@ -65,6 +65,12 @@ if [ -f "$SCRIPT_DIR/libucan2/libucan2.so" ]; then
     cp "$SCRIPT_DIR/libucan2/libucan2.so" "$APPDIR/usr/lib/"
     echo "    ✓ libucan2.so"
 fi
+if [ -f "$SCRIPT_DIR/../U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so" ]; then
+    mkdir -p "$APPDIR/usr/bin/u4282"
+    cp "$SCRIPT_DIR/../U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so" \
+        "$APPDIR/usr/bin/u4282/"
+    echo "    ✓ U4282 libSvApi.so"
+fi
 
 # ---- 5. 复制 Qt 依赖库 ----
 echo "[5/7] 复制 Qt 运行时库..."
@@ -243,7 +249,7 @@ export QT_QPA_PLATFORM_PLUGIN_PATH="$SELF_DIR/usr/plugins"
 export QT_PLUGIN_PATH="$SELF_DIR/usr/plugins"
 
 # 设置库路径
-export LD_LIBRARY_PATH="$SELF_DIR/usr/lib:$SELF_DIR/usr/bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export LD_LIBRARY_PATH="$SELF_DIR/usr/lib:$SELF_DIR/usr/bin:$SELF_DIR/usr/bin/u4282${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 # 执行程序
 exec "$SELF_DIR/usr/bin/COM_and_RJ45_TEST" "$@"

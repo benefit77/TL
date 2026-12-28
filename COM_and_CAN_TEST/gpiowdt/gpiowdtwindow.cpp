@@ -20,7 +20,9 @@ GpioWdtWindow::GpioWdtWindow(QWidget *parent)
     : QWidget(parent)
     , backend(createGpioWdtBackend())
 {
-    setWindowTitle("GPIO 与看门狗控制");
+    setWindowTitle(backend->supportsWatchdog()
+                   ? "GPIO 与看门狗控制"
+                   : "U4282 GPIO 控制");
     setupUi();
 
     setupBoardProfileSelector();
@@ -31,10 +33,12 @@ GpioWdtWindow::GpioWdtWindow(QWidget *parent)
     }
     refreshDeviceStatus();
 
-    timeoutSpinBox->setRange(10, backend->maxWatchdogTimeout());
-    currentTimeout = backend->watchdogTimeout();
-    timeoutSpinBox->setValue(qBound(10, currentTimeout,
-                                    backend->maxWatchdogTimeout()));
+    if (backend->supportsWatchdog()) {
+        timeoutSpinBox->setRange(10, backend->maxWatchdogTimeout());
+        currentTimeout = backend->watchdogTimeout();
+        timeoutSpinBox->setValue(qBound(10, currentTimeout,
+                                        backend->maxWatchdogTimeout()));
+    }
     initOutputs();
 
     // 定时轮询 GPIO 输入状态
@@ -42,10 +46,12 @@ GpioWdtWindow::GpioWdtWindow(QWidget *parent)
     connect(pollTimer, &QTimer::timeout, this, &GpioWdtWindow::updateInputs);
     pollTimer->start(200);
 
-    // 看门狗状态更新定时器 (1 秒)
-    wdtTimer = new QTimer(this);
-    connect(wdtTimer, &QTimer::timeout, this, &GpioWdtWindow::updateWdtStatus);
-    wdtTimer->start(1000);
+    if (backend->supportsWatchdog()) {
+        // 看门狗状态更新定时器 (1 秒)
+        wdtTimer = new QTimer(this);
+        connect(wdtTimer, &QTimer::timeout, this, &GpioWdtWindow::updateWdtStatus);
+        wdtTimer->start(1000);
+    }
 
 #ifdef Q_OS_WIN
     resize(700, 520);
@@ -69,14 +75,16 @@ void GpioWdtWindow::setupUi()
     mainLayout->setSpacing(15);
 
 #ifdef Q_OS_WIN
-    QGroupBox *profileGroup = new QGroupBox("Windows 主板配置", this);
-    QHBoxLayout *profileLayout = new QHBoxLayout(profileGroup);
-    profileLayout->addWidget(new QLabel("主板型号:", this));
-    boardProfileCombo = new QComboBox(profileGroup);
-    boardProfileCombo->addItems(backend->boardProfiles());
-    boardProfileCombo->setCurrentIndex(backend->defaultBoardProfile());
-    profileLayout->addWidget(boardProfileCombo, 1);
-    mainLayout->addWidget(profileGroup);
+    if (backend->boardProfiles().size() > 1) {
+        QGroupBox *profileGroup = new QGroupBox("Windows 主板配置", this);
+        QHBoxLayout *profileLayout = new QHBoxLayout(profileGroup);
+        profileLayout->addWidget(new QLabel("主板型号:", this));
+        boardProfileCombo = new QComboBox(profileGroup);
+        boardProfileCombo->addItems(backend->boardProfiles());
+        boardProfileCombo->setCurrentIndex(backend->defaultBoardProfile());
+        profileLayout->addWidget(boardProfileCombo, 1);
+        mainLayout->addWidget(profileGroup);
+    }
 #endif
 
     // ================== GPIO 组 ==================
@@ -92,7 +100,9 @@ void GpioWdtWindow::setupUi()
     // 输出按钮 (对应 GPIO2,4,6,8)
     for (int i = 0; i < 4; ++i) {
         int pinIndex = OUTPUT_PINS[i];
-        QString label = QString("OUT%1 (GPIO%2)").arg(i+1).arg(pinIndex+1);
+        QString label = QString("OUT%1 (%2)")
+                .arg(i + 1)
+                .arg(backend->gpioPinDisplayName(pinIndex));
         gpioGrid->addWidget(new QLabel(label), i+1, 0);
 
         QPushButton *btn = new QPushButton("-", this);
@@ -110,7 +120,9 @@ void GpioWdtWindow::setupUi()
     // 输入标签 (对应 GPIO1,3,5,7)
     for (int i = 0; i < 4; ++i) {
         int pinIndex = INPUT_PINS[i];
-        QString label = QString("IN%1 (GPIO%2)").arg(i+1).arg(pinIndex+1);
+        QString label = QString("IN%1 (%2)")
+                .arg(i + 1)
+                .arg(backend->gpioPinDisplayName(pinIndex));
         gpioGrid->addWidget(new QLabel(label), i+1, 2);
 
         QLabel *lbl = new QLabel("-", this);
@@ -132,7 +144,11 @@ void GpioWdtWindow::setupUi()
     mainLayout->addWidget(gpioGroup);
 
     // ================== 看门狗组 ==================
-    QGroupBox *wdtGroup = new QGroupBox("看门狗控制", this);
+    if (!backend->supportsWatchdog()) {
+        return;
+    }
+
+    wdtGroup = new QGroupBox("看门狗控制", this);
     QVBoxLayout *wdtLayout = new QVBoxLayout(wdtGroup);
 
     QHBoxLayout *timeoutRow = new QHBoxLayout();
@@ -211,9 +227,11 @@ void GpioWdtWindow::setupBoardProfileSelector()
             qWarning() << "Hardware backend reinitialization failed:" << errorMessage;
         }
         watchdogStarted = false;
-        currentTimeout = backend->watchdogTimeout();
-        timeoutSpinBox->setValue(qBound(10, currentTimeout,
-                                       backend->maxWatchdogTimeout()));
+        if (timeoutSpinBox && backend->supportsWatchdog()) {
+            currentTimeout = backend->watchdogTimeout();
+            timeoutSpinBox->setValue(qBound(10, currentTimeout,
+                                           backend->maxWatchdogTimeout()));
+        }
         refreshDeviceStatus();
         initOutputs();
     });
@@ -228,6 +246,10 @@ void GpioWdtWindow::refreshDeviceStatus()
         gpioStatusLabel->setStyleSheet("color: red;");
     }
     gpioStatusLabel->setText(backend->gpioStatusText());
+
+    if (!wdtStatusLabel) {
+        return;
+    }
 
     if (backend->isWatchdogReady()) {
         wdtStatusLabel->setStyleSheet(
@@ -287,8 +309,9 @@ void GpioWdtWindow::onOutButtonClicked()
 
     btn->setText(setHigh ? "1 (高)" : "0 (低)");
     gpioStatusLabel->setStyleSheet("color: green;");
-    gpioStatusLabel->setText(QString("已设置 GPIO%1 为 %2")
-                                 .arg(pinIndex+1).arg(setHigh ? "高" : "低"));
+    gpioStatusLabel->setText(QString("已设置 %1 为 %2")
+                                 .arg(backend->gpioPinDisplayName(pinIndex),
+                                      setHigh ? "高" : "低"));
 }
 
 void GpioWdtWindow::updateInputs()
@@ -404,7 +427,8 @@ void GpioWdtWindow::onFeedDogClicked()
 
 void GpioWdtWindow::updateWdtStatus()
 {
-    if (!backend->isWatchdogReady() || !watchdogStarted) {
+    if (!backend->supportsWatchdog() || !backend->isWatchdogReady()
+            || !watchdogStarted || !wdtStatusLabel) {
         return;
     }
 

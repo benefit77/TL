@@ -15,8 +15,13 @@ public:
 
     virtual bool isGpioReady() const = 0;
     virtual bool isWatchdogReady() const = 0;
+    virtual bool supportsWatchdog() const { return true; }
     virtual QString gpioStatusText() const = 0;
     virtual QString watchdogStatusText() const = 0;
+    virtual QString gpioPinDisplayName(int pinIndex) const
+    {
+        return QStringLiteral("GPIO%1").arg(pinIndex + 1);
+    }
 
     virtual bool setGpioLevel(int pinIndex, bool high) = 0;
     virtual int getGpioLevel(int pinIndex) = 0;

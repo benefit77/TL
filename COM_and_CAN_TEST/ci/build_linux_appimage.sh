@@ -64,6 +64,7 @@ mkdir -p \
     "$APPDIR/usr/bin/cx" \
     "$APPDIR/usr/bin/zy" \
     "$APPDIR/usr/bin/libucan2" \
+    "$APPDIR/usr/bin/u4282" \
     "$APPDIR/usr/lib" \
     "$APPDIR/apprun-hooks" \
     "$APPDIR/usr/share/applications" \
@@ -135,6 +136,9 @@ copy_legacy_library_if_missing \
 copy_legacy_library_if_missing \
     "$PROJECT_DIR/libucan2/libucan2_dev2.so" \
     "$APPDIR/usr/bin/libucan2/libucan2_dev2.so"
+copy_optional \
+    "$PROJECT_DIR/../U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so" \
+    "$APPDIR/usr/bin/u4282/libSvApi.so"
 copy_optional "$PROJECT_DIR/sio_gpio.ko" \
     "$APPDIR/usr/bin/sio_gpio.ko"
 
@@ -174,7 +178,7 @@ cp "$ICON_FILE" "$APPDIR/$APP_NAME.png"
 
 cat > "$APPDIR/apprun-hooks/10-bundled-libraries.sh" <<'EOF'
 appdir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-export LD_LIBRARY_PATH="$appdir/usr/lib:$appdir/usr/bin/cx:$appdir/usr/bin/zy:$appdir/usr/bin/libucan2${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export LD_LIBRARY_PATH="$appdir/usr/lib:$appdir/usr/bin/cx:$appdir/usr/bin/zy:$appdir/usr/bin/libucan2:$appdir/usr/bin/u4282${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 EOF
 
 echo "使用 linuxdeploy 收集 Qt 和系统依赖..."

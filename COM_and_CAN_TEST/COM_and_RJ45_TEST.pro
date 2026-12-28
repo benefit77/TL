@@ -20,7 +20,10 @@ SOURCES += \
     terminalapp.cpp \
     gpiowdt/gpiowdtconfig.cpp \
     gpiowdt/gpiowdtwindow.cpp \
-    libucan2/LibUcan2Loader.cpp
+    libucan2/LibUcan2Loader.cpp \
+    u4282/tca9554.cpp \
+    u4282/u4282detector.cpp \
+    u4282/u4282gpiowdtbackend.cpp
 
 HEADERS += \
     cx/ChuangXinCan.h \      # 创芯动态加载头文件（必须）
@@ -29,6 +32,9 @@ HEADERS += \
     gpiowdt/gpiowdtconfig.h \
     gpiowdt/gpiowdtwindow.h \
     terminalapp.h \
+    u4282/tca9554.h \
+    u4282/u4282detector.h \
+    u4282/u4282gpiowdtbackend.h \
     libucan2/api.h \         # 同星头文件
     libucan2/LibUcan2Loader.h \
     libpathhelper.h \

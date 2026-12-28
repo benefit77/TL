@@ -1174,26 +1174,36 @@ private:
 
     QString gpioInputStatusText() const
     {
+        const auto pinText = [this](int pin) {
+            return QStringLiteral("IN%1(%2)")
+                    .arg(pin / 2 + 1)
+                    .arg(m_gpio->gpioPinDisplayName(pin));
+        };
         const auto levelText = [this](int pin) {
             const int level = m_gpio->getGpioLevel(pin);
             return level < 0 ? QStringLiteral("--") : QString::number(level);
         };
         return QStringLiteral(
-                    "输入 DI:  IN1(GPIO1)=%1  IN2(GPIO3)=%2  "
-                    "IN3(GPIO5)=%3  IN4(GPIO7)=%4")
+                    "输入 DI:  %1=%5  %2=%6  %3=%7  %4=%8")
+                .arg(pinText(0), pinText(2), pinText(4), pinText(6))
                 .arg(levelText(0), levelText(2), levelText(4), levelText(6));
     }
 
     QString gpioOutputStatusText() const
     {
+        const auto pinText = [this](int pin) {
+            return QStringLiteral("OUT%1(%2)")
+                    .arg((pin + 1) / 2)
+                    .arg(m_gpio->gpioPinDisplayName(pin));
+        };
         const auto levelText = [this](int pin) {
             const int level = m_gpio->getGpioLevel(pin);
             return level < 0 ? QStringLiteral("--") : QString::number(level);
         };
 
         return QStringLiteral(
-                    "输出 DO:  OUT1(GPIO2)=%1  OUT2(GPIO4)=%2  "
-                    "OUT3(GPIO6)=%3  OUT4(GPIO8)=%4")
+                    "输出 DO:  %1=%5  %2=%6  %3=%7  %4=%8")
+                .arg(pinText(1), pinText(3), pinText(5), pinText(7))
                 .arg(levelText(1), levelText(3), levelText(5), levelText(7));
     }
 
@@ -1203,7 +1213,9 @@ private:
 
         while (true) {
             printLine();
-            printLine(QStringLiteral("GPIO 与看门狗"));
+            printLine(m_gpio->supportsWatchdog()
+                      ? QStringLiteral("GPIO 与看门狗")
+                      : QStringLiteral("U4282 TCA9554 GPIO"));
             printSeparator();
             if (!m_gpio->isGpioReady() && !m_gpio->isWatchdogReady()) {
                 printLine(QStringLiteral("未发现可用的 GPIO 或看门狗设备。"));
@@ -1215,7 +1227,11 @@ private:
             if (m_gpio->isWatchdogReady()) {
                 printLine(m_gpio->watchdogStatusText());
             }
-            printLine(QStringLiteral("[1] 设置输出  [2] 看门狗控制  [0] 返回"));
+            if (m_gpio->supportsWatchdog()) {
+                printLine(QStringLiteral("[1] 设置输出  [2] 看门狗控制  [0] 返回"));
+            } else {
+                printLine(QStringLiteral("[1] 设置输出  [0] 返回"));
+            }
             const int inputStatusLinesAbovePrompt =
                     m_gpio->isWatchdogReady() ? 5 : 4;
             const QString choice = readLineWithLiveStatus(
@@ -1228,7 +1244,8 @@ private:
             }
             if (choice == QStringLiteral("1")) {
                 setGpioOutput();
-            } else if (choice == QStringLiteral("2")) {
+            } else if (choice == QStringLiteral("2")
+                       && m_gpio->supportsWatchdog()) {
                 watchdogMenu();
             } else {
                 printLine(QStringLiteral("无效选项。"));
@@ -1238,8 +1255,14 @@ private:
 
     void setGpioOutput()
     {
+        const int outputPins[] = { 1, 3, 5, 7 };
+        QStringList outputNames;
+        for (const int pin : outputPins) {
+            outputNames.append(m_gpio->gpioPinDisplayName(pin));
+        }
         const QString pinText = readLine(
-                    QStringLiteral("输出通道 OUT1-4（GPIO2/4/6/8），请输入编号 1/2/3/4: "));
+                    QStringLiteral("输出通道 OUT1-4（%1），请输入编号 1/2/3/4: ")
+                    .arg(outputNames.join(QStringLiteral("/"))));
         bool ok = false;
         const int outputNumber = pinText.toInt(&ok);
         if (!ok || outputNumber < 1 || outputNumber > 4) {
@@ -1254,15 +1277,22 @@ private:
         }
         const bool high = levelText == QStringLiteral("1");
         if (m_gpio->setGpioLevel(pinNumber - 1, high)) {
-            printLine(QStringLiteral("[OK] GPIO%1 已设置为 %2")
-                      .arg(pinNumber).arg(high ? 1 : 0));
+            printLine(QStringLiteral("[OK] %1 已设置为 %2")
+                      .arg(m_gpio->gpioPinDisplayName(pinNumber - 1))
+                      .arg(high ? 1 : 0));
         } else {
-            printLine(QStringLiteral("[ERR] 设置 GPIO%1 失败").arg(pinNumber));
+            printLine(QStringLiteral("[ERR] 设置 %1 失败")
+                      .arg(m_gpio->gpioPinDisplayName(pinNumber - 1)));
         }
     }
 
     void watchdogMenu()
     {
+        if (!m_gpio->supportsWatchdog()) {
+            printLine(QStringLiteral("当前 GPIO 后端不提供看门狗控制。"));
+            return;
+        }
+
         while (true) {
             printLine();
             printLine(QStringLiteral("看门狗控制"));

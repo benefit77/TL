@@ -82,6 +82,23 @@ GpioRuntimeConfig loadConfig()
     GpioRuntimeConfig result;
     result.visibilityMode = GpioVisibilityMode::Auto;
     result.forcedBoardProfile = -1;
+    result.u4282Mode = U4282GpioMode::Auto;
+
+    const QString environmentMode = normalizedToken(
+                qgetenv("COM_CAN_TEST_U4282"));
+    if (environmentMode == QStringLiteral("1")
+            || environmentMode == QStringLiteral("true")
+            || environmentMode == QStringLiteral("on")
+            || environmentMode == QStringLiteral("yes")
+            || environmentMode == QStringLiteral("tca9554")) {
+        result.u4282Mode = U4282GpioMode::Enabled;
+    } else if (environmentMode == QStringLiteral("0")
+               || environmentMode == QStringLiteral("false")
+               || environmentMode == QStringLiteral("off")
+               || environmentMode == QStringLiteral("no")
+               || environmentMode == QStringLiteral("disable")) {
+        result.u4282Mode = U4282GpioMode::Disabled;
+    }
 
     for (const QString &candidate : configCandidates()) {
         if (!QFileInfo::exists(candidate)) {
@@ -110,6 +127,28 @@ GpioRuntimeConfig loadConfig()
                     QStringLiteral("windows_profile"),
                     QStringLiteral("auto")).toString();
         result.forcedBoardProfile = parseBoardProfile(profile);
+
+        if (environmentMode.isEmpty()
+                || environmentMode == QStringLiteral("auto")) {
+            const QString u4282 = normalizedToken(settings.value(
+                        QStringLiteral("u4282"),
+                        QStringLiteral("auto")).toString());
+            if (u4282 == QStringLiteral("1")
+                    || u4282 == QStringLiteral("true")
+                    || u4282 == QStringLiteral("on")
+                    || u4282 == QStringLiteral("show")
+                    || u4282 == QStringLiteral("tca9554")) {
+                result.u4282Mode = U4282GpioMode::Enabled;
+            } else if (u4282 == QStringLiteral("0")
+                       || u4282 == QStringLiteral("false")
+                       || u4282 == QStringLiteral("off")
+                       || u4282 == QStringLiteral("hide")
+                       || u4282 == QStringLiteral("disable")) {
+                result.u4282Mode = U4282GpioMode::Disabled;
+            } else {
+                result.u4282Mode = U4282GpioMode::Auto;
+            }
+        }
         settings.endGroup();
         result.sourceFile = candidate;
         break;

@@ -46,10 +46,14 @@ cp "$APP_NAME" "$APPDIR/usr/bin/"
 mkdir -p "$APPDIR/usr/bin/cx"
 mkdir -p "$APPDIR/usr/bin/zy"
 mkdir -p "$APPDIR/usr/bin/libucan2"
+mkdir -p "$APPDIR/usr/bin/u4282"
 if [ -f "cx/libcontrolcan.so" ]; then cp "cx/libcontrolcan.so" "$APPDIR/usr/bin/cx/"; fi
 if [ -f "zy/libusbcan.so" ]; then cp "zy/libusbcan.so" "$APPDIR/usr/bin/zy/"; fi
 if [ -f "libucan2/libucan2.so" ]; then cp "libucan2/libucan2.so" "$APPDIR/usr/bin/libucan2/"; fi
 if [ -f "libucan2/libucan2_dev2.so" ]; then cp "libucan2/libucan2_dev2.so" "$APPDIR/usr/bin/libucan2/"; fi
+if [ -f "../U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so" ]; then
+    cp "../U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so" "$APPDIR/usr/bin/u4282/"
+fi
 
 # 创建 .desktop 文件（AppImage 必需）
 cat > "$APPDIR/usr/share/applications/${APP_NAME}.desktop" << EOF

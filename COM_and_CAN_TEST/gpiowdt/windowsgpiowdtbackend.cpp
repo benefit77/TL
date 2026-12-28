@@ -3,6 +3,8 @@
 #include "gpiowdtconfig.h"
 #include "libsiogpio.h"
 #include "winring0.h"
+#include "u4282/u4282detector.h"
+#include "u4282/u4282gpiowdtbackend.h"
 
 #include <QByteArray>
 #include <QStringList>
@@ -461,11 +463,17 @@ void WindowsGpioWdtBackend::closeDevices()
 
 std::unique_ptr<GpioWdtBackend> createGpioWdtBackend()
 {
+    if (isU4282GpioMachine()) {
+        return createU4282GpioWdtBackend();
+    }
     return std::unique_ptr<GpioWdtBackend>(new WindowsGpioWdtBackend());
 }
 
 bool isGpioWdtHardwareAvailable()
 {
+    if (isU4282GpioMachine()) {
+        return true;
+    }
     // Windows 版按主板型号白名单决定是否显示 GPIO 功能。未识别的主板
     // 默认隐藏，避免无关主板或没有对应 GPIO 接口的机器加载 WinRing0。
     return detectedBoardProfile() >= 0;

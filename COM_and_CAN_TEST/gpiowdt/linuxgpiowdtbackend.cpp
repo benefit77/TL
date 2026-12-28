@@ -1,5 +1,8 @@
 #include "linuxgpiowdtbackend.h"
 
+#include "u4282/u4282detector.h"
+#include "u4282/u4282gpiowdtbackend.h"
+
 #include <QCoreApplication>
 #include <QFile>
 #include <QFileInfo>
@@ -401,11 +404,15 @@ bool LinuxGpioWdtBackend::isModuleLoaded() const
 
 std::unique_ptr<GpioWdtBackend> createGpioWdtBackend()
 {
+    if (isU4282GpioMachine()) {
+        return createU4282GpioWdtBackend();
+    }
     return std::unique_ptr<GpioWdtBackend>(new LinuxGpioWdtBackend());
 }
 
 bool isGpioWdtHardwareAvailable()
 {
-    return QFileInfo::exists(QString::fromLatin1(kGpioDevice))
+    return isU4282GpioMachine()
+            || QFileInfo::exists(QString::fromLatin1(kGpioDevice))
             || !findLinuxGpioModulePath().isEmpty();
 }

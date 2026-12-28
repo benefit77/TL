@@ -1,7 +1,8 @@
 # GPIO / 看门狗集成模块
 
 本目录是集成到 `COM_and_CAN_TEST` 中的 GPIO/看门狗测试模块，提供 Linux 和
-Windows 两套硬件后端。主程序会在串口测试区域右侧显示该面板。
+Windows 两套硬件后端；识别到 U4282 时则由 `u4282/` 中的 TCA9554 后端接管
+GPIO。主程序会在串口测试区域右侧显示该面板。
 
 ## 平台实现
 
@@ -91,5 +92,6 @@ Windows 构建会自动把以下文件复制到可执行文件目录：
 - `gpiowdtbackend.h`：平台后端抽象接口。
 - `linuxgpiowdtbackend.*`：Linux `/dev/hzx_gpio` 和 watchdog 后端。
 - `windowsgpiowdtbackend.*`：Windows WinRing0/libsiogpio 后端。
+- `../u4282/`：U4282 TCA9554 后端及 SMBus 厂商库加载。
 - `third_party/libsiogpio/`：集成到主项目的 source-xl 底层库。
 - `third_party/winring0/`：集成到主项目的 WinRing0 驱动。

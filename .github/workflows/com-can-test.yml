@@ -5,11 +5,13 @@ on:
     branches: [ main, master ]
     paths:
       - 'COM_and_CAN_TEST/**'
+      - 'U4282/**'
       - '.github/workflows/com-can-test.yml'
   pull_request:
     branches: [ main, master ]
     paths:
       - 'COM_and_CAN_TEST/**'
+      - 'U4282/**'
       - '.github/workflows/com-can-test.yml'
   workflow_dispatch:
 
@@ -82,13 +84,17 @@ jobs:
           mkdir -p \
             "${PACKAGE_ROOT}/can/linux/cx" \
             "${PACKAGE_ROOT}/can/linux/zy" \
-            "${PACKAGE_ROOT}/can/linux/tl"
+            "${PACKAGE_ROOT}/can/linux/tl" \
+            "${PACKAGE_ROOT}/u4282/linux"
 
           cp dist/centos7/COM_and_RJ45_TEST-linux-x86_64.AppImage "${PACKAGE_ROOT}/"
           cp COM_and_CAN_TEST/COM_and_CAN_TEST.ini "${PACKAGE_ROOT}/"
           cp COM_and_CAN_TEST/README.md "${PACKAGE_ROOT}/"
           cp COM_and_CAN_TEST/can/README.md "${PACKAGE_ROOT}/can/"
           cp -a COM_and_CAN_TEST/can/linux/. "${PACKAGE_ROOT}/can/linux/"
+          cp COM_and_CAN_TEST/u4282/README.md "${PACKAGE_ROOT}/u4282/"
+          cp U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so \
+            "${PACKAGE_ROOT}/u4282/linux/"
 
           stage_legacy_library() {
             local source="$1"
@@ -166,7 +172,8 @@ jobs:
           mkdir -p \
             dist/windows/can/windows/cx \
             dist/windows/can/windows/zy \
-            dist/windows/can/windows/tl
+            dist/windows/can/windows/tl \
+            dist/windows/u4282/windows
           cp build/windows/COM_and_RJ45_TEST.exe dist/windows/
           cp COM_and_CAN_TEST/COM_and_CAN_TEST.ini dist/windows/
           cp COM_and_CAN_TEST/gpiowdt/third_party/winring0/WinRing0x64.sys dist/windows/
@@ -182,6 +189,9 @@ jobs:
           cp COM_and_CAN_TEST/README.md dist/windows/README.md
           cp COM_and_CAN_TEST/can/README.md dist/windows/can/README.md
           cp COM_and_CAN_TEST/can/windows/README.md dist/windows/can/windows/README.md
+          cp COM_and_CAN_TEST/u4282/README.md dist/windows/u4282/README.md
+          cp U4282/TCA9554_GPIO_GUI/win32/SvApiLibx64.dll \
+            dist/windows/u4282/windows/
 
           for can_dir in cx zy tl; do
             if compgen -G "COM_and_CAN_TEST/can/windows/${can_dir}/*" >/dev/null; then

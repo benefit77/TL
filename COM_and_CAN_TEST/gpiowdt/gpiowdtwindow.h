@@ -12,6 +12,8 @@
 
 #include "gpiowdtbackend.h"
 
+class QGroupBox;
+
 class GpioWdtWindow : public QWidget
 {
     Q_OBJECT
@@ -69,6 +71,7 @@ private:
     QCheckBox   *autoFeedCheck = nullptr;
     QLabel      *wdtStatusLabel = nullptr;
     QComboBox   *boardProfileCombo = nullptr;
+    QGroupBox   *wdtGroup = nullptr;
 };
 
 #endif // GPIOWDTWINDOW_H
