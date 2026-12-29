@@ -72,7 +72,7 @@ void GpioWdtWindow::setupUi()
 #endif
 
     // ================== GPIO 组 ==================
-    QGroupBox *gpioGroup = new QGroupBox("GPIO 控制", this);
+    gpioGroup = new QGroupBox("GPIO 控制", this);
     QVBoxLayout *gpioMainLayout = new QVBoxLayout(gpioGroup);
 
     QGridLayout *gpioGrid = new QGridLayout();
@@ -128,6 +128,42 @@ void GpioWdtWindow::setupUi()
     gpioMainLayout->addWidget(gpioStatusLabel);
 
     mainLayout->addWidget(gpioGroup);
+    gpioGroup->setVisible(backend->supportsGpio());
+
+    // ================== SD64122 12V 电源组 ==================
+    powerGroup = new QGroupBox("12V 电源控制", this);
+    QGridLayout *powerGrid = new QGridLayout(powerGroup);
+    powerGrid->setHorizontalSpacing(12);
+
+    for (int i = 0; i < MAX_POWER; ++i) {
+        lblPowerName[i] = new QLabel(QStringLiteral("电源通道"), powerGroup);
+        lblPowerState[i] = new QLabel(QStringLiteral("--"), powerGroup);
+        lblPowerState[i]->setAlignment(Qt::AlignCenter);
+        lblPowerState[i]->setMinimumWidth(96);
+        lblPowerState[i]->setStyleSheet(
+                    "background-color: #e0e0e0; border-radius: 4px; padding: 4px;");
+
+        btnPowerOn[i] = new QPushButton(QStringLiteral("开启"), powerGroup);
+        btnPowerOff[i] = new QPushButton(QStringLiteral("关闭"), powerGroup);
+        btnPowerOn[i]->setProperty("power_index", i);
+        btnPowerOn[i]->setProperty("power_on", true);
+        btnPowerOff[i]->setProperty("power_index", i);
+        btnPowerOff[i]->setProperty("power_on", false);
+        connect(btnPowerOn[i], &QPushButton::clicked,
+                this, &GpioWdtWindow::onPowerButtonClicked);
+        connect(btnPowerOff[i], &QPushButton::clicked,
+                this, &GpioWdtWindow::onPowerButtonClicked);
+
+        powerGrid->addWidget(lblPowerName[i], i, 0);
+        powerGrid->addWidget(lblPowerState[i], i, 1);
+        powerGrid->addWidget(btnPowerOn[i], i, 2);
+        powerGrid->addWidget(btnPowerOff[i], i, 3);
+    }
+
+    powerStatusLabel = new QLabel(QStringLiteral("12V 电源状态: 未初始化"), powerGroup);
+    powerGrid->addWidget(powerStatusLabel, MAX_POWER, 0, 1, 4);
+    mainLayout->addWidget(powerGroup);
+    powerGroup->setVisible(backend->supportsPowerControl());
 
     // ================== 看门狗组 ==================
     wdtGroup = new QGroupBox("看门狗控制", this);
@@ -231,9 +267,17 @@ void GpioWdtWindow::applyBoardProfileSelection(int profileIndex)
 
 void GpioWdtWindow::refreshBackendUi()
 {
-    setWindowTitle(backend->supportsWatchdog()
-                   ? "GPIO 与看门狗控制"
-                   : "U4282 GPIO 控制");
+    if (!backend->supportsGpio() && backend->supportsPowerControl()) {
+        setWindowTitle(QStringLiteral("SD64122 12V 电源控制"));
+    } else {
+        setWindowTitle(backend->supportsWatchdog()
+                       ? QStringLiteral("GPIO 与看门狗控制")
+                       : QStringLiteral("U4282 GPIO 控制"));
+    }
+
+    if (gpioGroup) {
+        gpioGroup->setVisible(backend->supportsGpio());
+    }
 
     for (int i = 0; i < 4; ++i) {
         if (lblOutName[i]) {
@@ -255,6 +299,24 @@ void GpioWdtWindow::refreshBackendUi()
         }
     }
 
+    if (powerGroup) {
+        const bool supportsPower = backend->supportsPowerControl();
+        const int powerCount = supportsPower
+                ? qBound(0, backend->powerControlCount(), MAX_POWER)
+                : 0;
+        powerGroup->setVisible(supportsPower);
+        for (int i = 0; i < MAX_POWER; ++i) {
+            const bool visible = i < powerCount;
+            lblPowerName[i]->setVisible(visible);
+            lblPowerState[i]->setVisible(visible);
+            btnPowerOn[i]->setVisible(visible);
+            btnPowerOff[i]->setVisible(visible);
+            if (visible) {
+                lblPowerName[i]->setText(backend->powerControlName(i));
+            }
+        }
+    }
+
     if (wdtGroup) {
         const bool supportsWatchdog = backend->supportsWatchdog();
         wdtGroup->setVisible(supportsWatchdog);
@@ -270,6 +332,7 @@ void GpioWdtWindow::refreshBackendUi()
     }
 
     refreshDeviceStatus();
+    refreshPowerStatus();
     initOutputs();
 }
 
@@ -281,6 +344,13 @@ void GpioWdtWindow::refreshDeviceStatus()
         gpioStatusLabel->setStyleSheet("color: red;");
     }
     gpioStatusLabel->setText(backend->gpioStatusText());
+
+    if (powerStatusLabel && backend->supportsPowerControl()) {
+        powerStatusLabel->setStyleSheet(backend->isGpioReady()
+                                        ? QStringLiteral("color: green;")
+                                        : QStringLiteral("color: red;"));
+        powerStatusLabel->setText(backend->gpioStatusText());
+    }
 
     if (!wdtStatusLabel || !backend->supportsWatchdog()) {
         return;
@@ -349,17 +419,82 @@ void GpioWdtWindow::onOutButtonClicked()
                                       setHigh ? "高" : "低"));
 }
 
+void GpioWdtWindow::refreshPowerStatus()
+{
+    if (!backend->supportsPowerControl()) {
+        return;
+    }
+
+    const int powerCount = qBound(0, backend->powerControlCount(), MAX_POWER);
+    const bool ready = backend->isGpioReady();
+    for (int i = 0; i < powerCount; ++i) {
+        if (!ready) {
+            lblPowerState[i]->setText(QStringLiteral("--"));
+            lblPowerState[i]->setStyleSheet(
+                        "background-color: #e0e0e0; border-radius: 4px; padding: 4px;");
+            continue;
+        }
+
+        const bool on = backend->getPowerState(i);
+        lblPowerState[i]->setText(on
+                                  ? QStringLiteral("\u25CF 已开启")
+                                  : QStringLiteral("\u25CB 已关闭"));
+        lblPowerState[i]->setStyleSheet(
+                    on
+                    ? QStringLiteral("color: #1a7f37; background-color: #dff5e1;"
+                                     " border-radius: 4px; padding: 4px; font-weight: bold;")
+                    : QStringLiteral("color: #666; background-color: #e8e8e8;"
+                                     " border-radius: 4px; padding: 4px;"));
+    }
+}
+
+void GpioWdtWindow::onPowerButtonClicked()
+{
+    QPushButton *button = qobject_cast<QPushButton *>(sender());
+    if (!button) {
+        return;
+    }
+
+    const int index = button->property("power_index").toInt();
+    const bool on = button->property("power_on").toBool();
+    if (!backend->supportsPowerControl() || !backend->isGpioReady()) {
+        powerStatusLabel->setStyleSheet(QStringLiteral("color: red;"));
+        powerStatusLabel->setText(QStringLiteral("12V 驱动未就绪，无法操作"));
+        return;
+    }
+
+    const QString channel = backend->powerControlName(index);
+    if (!backend->setPowerState(index, on)) {
+        powerStatusLabel->setStyleSheet(QStringLiteral("color: red;"));
+        powerStatusLabel->setText(
+                    QStringLiteral("%1 %2失败：端口 0xA06 写入或回读不一致")
+                    .arg(channel, on ? QStringLiteral("开启")
+                                     : QStringLiteral("关闭")));
+        refreshPowerStatus();
+        return;
+    }
+
+    powerStatusLabel->setStyleSheet(QStringLiteral("color: green;"));
+    powerStatusLabel->setText(
+                QStringLiteral("%1 已%2")
+                .arg(channel, on ? QStringLiteral("开启")
+                                 : QStringLiteral("关闭")));
+    refreshPowerStatus();
+}
+
 void GpioWdtWindow::updateInputs()
 {
-    if (!backend->isGpioReady()) return;
-    for (int i = 0; i < 4; ++i) {
-        int pinIndex = INPUT_PINS[i];
-        int level = getGpioLevel(pinIndex);
-        if (level >= 0) {
-            lblIn[i]->setText(level ? "1" : "0");
-            lblIn[i]->setStyleSheet("background-color: #ccffcc; border-radius: 4px;");
+    if (backend->supportsGpio() && backend->isGpioReady()) {
+        for (int i = 0; i < 4; ++i) {
+            int pinIndex = INPUT_PINS[i];
+            int level = getGpioLevel(pinIndex);
+            if (level >= 0) {
+                lblIn[i]->setText(level ? "1" : "0");
+                lblIn[i]->setStyleSheet("background-color: #ccffcc; border-radius: 4px;");
+            }
         }
     }
+    refreshPowerStatus();
 }
 
 // ======================================================================

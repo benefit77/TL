@@ -1,0 +1,6 @@
+#ifndef SD64122DETECTOR_H
+#define SD64122DETECTOR_H
+
+bool isSd64122Machine();
+
+#endif // SD64122DETECTOR_H

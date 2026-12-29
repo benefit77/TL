@@ -53,6 +53,10 @@ int parseBoardProfile(const QString &value)
             || token.contains(QStringLiteral("u4282"))) {
         return 5;
     }
+    if (token == QStringLiteral("6")
+            || token.contains(QStringLiteral("sd64122"))) {
+        return 6;
+    }
     return -1;
 }
 
@@ -87,6 +91,7 @@ GpioRuntimeConfig loadConfig()
     result.visibilityMode = GpioVisibilityMode::Auto;
     result.forcedBoardProfile = -1;
     result.u4282Mode = U4282GpioMode::Auto;
+    result.sd64122Mode = Sd64122GpioMode::Auto;
 
     const QString environmentMode = normalizedToken(
                 qgetenv("COM_CAN_TEST_U4282"));
@@ -102,6 +107,22 @@ GpioRuntimeConfig loadConfig()
                || environmentMode == QStringLiteral("no")
                || environmentMode == QStringLiteral("disable")) {
         result.u4282Mode = U4282GpioMode::Disabled;
+    }
+
+    const QString sd64122EnvironmentMode = normalizedToken(
+                qgetenv("COM_CAN_TEST_SD64122"));
+    if (sd64122EnvironmentMode == QStringLiteral("1")
+            || sd64122EnvironmentMode == QStringLiteral("true")
+            || sd64122EnvironmentMode == QStringLiteral("on")
+            || sd64122EnvironmentMode == QStringLiteral("yes")
+            || sd64122EnvironmentMode == QStringLiteral("enable")) {
+        result.sd64122Mode = Sd64122GpioMode::Enabled;
+    } else if (sd64122EnvironmentMode == QStringLiteral("0")
+               || sd64122EnvironmentMode == QStringLiteral("false")
+               || sd64122EnvironmentMode == QStringLiteral("off")
+               || sd64122EnvironmentMode == QStringLiteral("no")
+               || sd64122EnvironmentMode == QStringLiteral("disable")) {
+        result.sd64122Mode = Sd64122GpioMode::Disabled;
     }
 
     for (const QString &candidate : configCandidates()) {
@@ -151,6 +172,28 @@ GpioRuntimeConfig loadConfig()
                 result.u4282Mode = U4282GpioMode::Disabled;
             } else {
                 result.u4282Mode = U4282GpioMode::Auto;
+            }
+        }
+
+        if (sd64122EnvironmentMode.isEmpty()
+                || sd64122EnvironmentMode == QStringLiteral("auto")) {
+            const QString sd64122 = normalizedToken(settings.value(
+                        QStringLiteral("sd64122"),
+                        QStringLiteral("auto")).toString());
+            if (sd64122 == QStringLiteral("1")
+                    || sd64122 == QStringLiteral("true")
+                    || sd64122 == QStringLiteral("on")
+                    || sd64122 == QStringLiteral("show")
+                    || sd64122 == QStringLiteral("enable")) {
+                result.sd64122Mode = Sd64122GpioMode::Enabled;
+            } else if (sd64122 == QStringLiteral("0")
+                       || sd64122 == QStringLiteral("false")
+                       || sd64122 == QStringLiteral("off")
+                       || sd64122 == QStringLiteral("hide")
+                       || sd64122 == QStringLiteral("disable")) {
+                result.sd64122Mode = Sd64122GpioMode::Disabled;
+            } else {
+                result.sd64122Mode = Sd64122GpioMode::Auto;
             }
         }
         settings.endGroup();

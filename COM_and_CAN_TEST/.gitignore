@@ -17,6 +17,7 @@ AppDir/
 *.lib
 *.dll
 !can/windows/**/*.dll
+!u4282/windows/**/*.dll
 *.so
 !can/linux/**/*.so
 !can/linux/**/*.so.*

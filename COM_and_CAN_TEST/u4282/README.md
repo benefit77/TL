@@ -39,4 +39,6 @@ COM_CAN_TEST_U4282=off ./COM_and_RJ45_TEST --tui
 ```
 
 发布包会在 `u4282/linux/libSvApi.so` 或 `u4282/windows/SvApiLibx64.dll`
-保留厂商库，同时 AppImage 内也会内置对应 Linux 库。
+保留厂商库，同时 AppImage 内也会内置对应 Linux 库。SD64122 与 U4282
+共用同一份 Seavo 厂商库；Windows 包中的 `u4282/windows` 还会包含
+`SvIoCtrlx64.sys` 和 `SvIoCtrl.sys`。

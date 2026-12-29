@@ -15,7 +15,9 @@ public:
 
     virtual bool isGpioReady() const = 0;
     virtual bool isWatchdogReady() const = 0;
+    virtual bool supportsGpio() const { return true; }
     virtual bool supportsWatchdog() const { return true; }
+    virtual bool supportsPowerControl() const { return false; }
     virtual QString gpioStatusText() const = 0;
     virtual QString watchdogStatusText() const = 0;
     virtual QString gpioPinDisplayName(int pinIndex) const
@@ -25,6 +27,11 @@ public:
 
     virtual bool setGpioLevel(int pinIndex, bool high) = 0;
     virtual int getGpioLevel(int pinIndex) = 0;
+
+    virtual int powerControlCount() const { return 0; }
+    virtual QString powerControlName(int) const { return QString(); }
+    virtual bool getPowerState(int) { return false; }
+    virtual bool setPowerState(int, bool) { return false; }
 
     virtual bool setWatchdogTimeout(int seconds) = 0;
     virtual int watchdogTimeout() const = 0;

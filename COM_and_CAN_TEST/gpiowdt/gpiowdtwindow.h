@@ -25,6 +25,7 @@ private slots:
     // GPIO
     void onOutButtonClicked();
     void updateInputs();
+    void onPowerButtonClicked();
 
     // WDT
     void onSetTimeoutClicked();
@@ -40,11 +41,13 @@ private:
     void setupBoardProfileSelector();
     void applyBoardProfileSelection(int profileIndex);
     void refreshBackendUi();
+    void refreshPowerStatus();
     void initOutputs();
     bool setGpioLevel(int pinIndex, bool high);
     int  getGpioLevel(int pinIndex);
 
     static const int MAX_GPIO = 8;
+    static const int MAX_POWER = 4;
     std::unique_ptr<GpioWdtBackend> backend;
     QTimer *pollTimer = nullptr;
 
@@ -53,6 +56,15 @@ private:
     QLabel      *lblOutName[4] = {nullptr, nullptr, nullptr, nullptr};
     QLabel      *lblInName[4] = {nullptr, nullptr, nullptr, nullptr};
     QLabel      *gpioStatusLabel = nullptr;
+    QGroupBox   *gpioGroup = nullptr;
+
+    // ==== 12V 电源 ====
+    QPushButton *btnPowerOn[MAX_POWER] = {nullptr, nullptr, nullptr, nullptr};
+    QPushButton *btnPowerOff[MAX_POWER] = {nullptr, nullptr, nullptr, nullptr};
+    QLabel      *lblPowerName[MAX_POWER] = {nullptr, nullptr, nullptr, nullptr};
+    QLabel      *lblPowerState[MAX_POWER] = {nullptr, nullptr, nullptr, nullptr};
+    QLabel      *powerStatusLabel = nullptr;
+    QGroupBox   *powerGroup = nullptr;
 
     // ==== WDT ====
     int  getWdtTimeout();

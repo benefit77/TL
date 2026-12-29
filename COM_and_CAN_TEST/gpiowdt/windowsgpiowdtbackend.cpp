@@ -3,6 +3,8 @@
 #include "gpiowdtconfig.h"
 #include "libsiogpio.h"
 #include "winring0.h"
+#include "sd64122/sd64122detector.h"
+#include "sd64122/sd64122gpiowdtbackend.h"
 #include "u4282/u4282detector.h"
 #include "u4282/u4282gpiowdtbackend.h"
 
@@ -473,6 +475,7 @@ QStringList availableGpioBoardProfiles()
         result << QString::fromLatin1(kBoardProfiles[i].name);
     }
     result << u4282GpioBoardProfileName();
+    result << sd64122BoardProfileName();
     return result;
 }
 
@@ -480,6 +483,9 @@ int defaultGpioBoardProfileIndex()
 {
     if (isU4282GpioMachine()) {
         return kBoardProfileCount;
+    }
+    if (isSd64122Machine()) {
+        return kBoardProfileCount + 1;
     }
 
     const int profile = detectedBoardProfile();
@@ -490,6 +496,9 @@ std::unique_ptr<GpioWdtBackend> createGpioWdtBackendForProfile(int profileIndex)
 {
     if (profileIndex == kBoardProfileCount) {
         return createU4282GpioWdtBackend();
+    }
+    if (profileIndex == kBoardProfileCount + 1) {
+        return createSd64122GpioWdtBackend();
     }
     if (profileIndex < 0 || profileIndex >= kBoardProfileCount) {
         return std::unique_ptr<GpioWdtBackend>();
@@ -505,7 +514,7 @@ std::unique_ptr<GpioWdtBackend> createGpioWdtBackendForProfile(int profileIndex)
 
 bool isGpioWdtHardwareAvailable()
 {
-    if (isU4282GpioMachine()) {
+    if (isU4282GpioMachine() || isSd64122Machine()) {
         return true;
     }
     // Windows 版按主板型号白名单决定是否显示 GPIO 功能。未识别的主板

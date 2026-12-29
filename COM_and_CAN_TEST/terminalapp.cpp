@@ -1207,20 +1207,63 @@ private:
                 .arg(levelText(1), levelText(3), levelText(5), levelText(7));
     }
 
+    QString powerStateText(int index) const
+    {
+        if (!m_gpio->isGpioReady()) {
+            return QStringLiteral("--");
+        }
+        return m_gpio->getPowerState(index)
+                ? QStringLiteral("已开启")
+                : QStringLiteral("已关闭");
+    }
+
     void gpioMenu()
     {
         ensureGpioBackend();
 
         while (true) {
             printLine();
-            printLine(m_gpio->supportsWatchdog()
-                      ? QStringLiteral("GPIO 与看门狗")
-                      : QStringLiteral("U4282 TCA9554 GPIO"));
+            if (!m_gpio->supportsGpio() && m_gpio->supportsPowerControl()) {
+                printLine(QStringLiteral("SD64122 12V 电源控制"));
+            } else {
+                printLine(m_gpio->supportsWatchdog()
+                          ? QStringLiteral("GPIO 与看门狗")
+                          : QStringLiteral("U4282 TCA9554 GPIO"));
+            }
             printSeparator();
+
+            const bool hasGpio = m_gpio->supportsGpio();
+            const bool hasPower = m_gpio->supportsPowerControl();
             if (!m_gpio->isGpioReady() && !m_gpio->isWatchdogReady()) {
-                printLine(QStringLiteral("未发现可用的 GPIO 或看门狗设备。"));
+                printLine(!hasGpio && hasPower
+                          ? QStringLiteral("未发现可用的 SD64122 12V 电源控制器。")
+                          : QStringLiteral("未发现可用的 GPIO 或看门狗设备。"));
             }
             printLine(m_gpio->gpioStatusText());
+
+            if (!hasGpio && hasPower) {
+                const int count = qBound(0, m_gpio->powerControlCount(), 4);
+                for (int i = 0; i < count; ++i) {
+                    printLine(QStringLiteral("[%1] %2: %3")
+                              .arg(i + 1)
+                              .arg(m_gpio->powerControlName(i), powerStateText(i)));
+                }
+                printLine(QStringLiteral("[0] 返回"));
+                const QString choice = readLine(
+                            QStringLiteral("选择要控制的 12V 电源通道: "));
+                if (choice == QStringLiteral("0")) {
+                    return;
+                }
+                bool ok = false;
+                const int index = choice.toInt(&ok) - 1;
+                if (ok && index >= 0 && index < count) {
+                    powerControlMenu(index);
+                } else {
+                    printLine(QStringLiteral("无效选项。"));
+                }
+                continue;
+            }
+
             printLine(gpioInputStatusText());
             printLine(gpioOutputStatusText());
             printLine();
@@ -1250,6 +1293,29 @@ private:
             } else {
                 printLine(QStringLiteral("无效选项。"));
             }
+        }
+    }
+
+    void powerControlMenu(int index)
+    {
+        const QString name = m_gpio->powerControlName(index);
+        printLine(QStringLiteral("当前 %1: %2").arg(name, powerStateText(index)));
+        const QString value = readLine(
+                    QStringLiteral("输入 0=关闭，1=开启，0/1: "));
+        if (value != QStringLiteral("0") && value != QStringLiteral("1")) {
+            printLine(QStringLiteral("电平只能是 0 或 1。"));
+            return;
+        }
+
+        const bool on = value == QStringLiteral("1");
+        if (m_gpio->setPowerState(index, on)) {
+            printLine(QStringLiteral("[OK] %1 已%2")
+                      .arg(name, on ? QStringLiteral("开启")
+                                    : QStringLiteral("关闭")));
+        } else {
+            printLine(QStringLiteral("[ERR] %1 %2失败")
+                      .arg(name, on ? QStringLiteral("开启")
+                                    : QStringLiteral("关闭")));
         }
     }
 

@@ -2,6 +2,8 @@
 
 #include "u4282/u4282detector.h"
 #include "u4282/u4282gpiowdtbackend.h"
+#include "sd64122/sd64122detector.h"
+#include "sd64122/sd64122gpiowdtbackend.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -409,10 +411,13 @@ std::unique_ptr<GpioWdtBackend> createGpioWdtBackend()
 
 QStringList availableGpioBoardProfiles()
 {
-    return QStringList()
-            << (isU4282GpioMachine()
-                ? u4282GpioBoardProfileName()
-                : QStringLiteral("Linux 内核驱动"));
+    if (isU4282GpioMachine()) {
+        return QStringList() << u4282GpioBoardProfileName();
+    }
+    if (isSd64122Machine()) {
+        return QStringList() << sd64122BoardProfileName();
+    }
+    return QStringList() << QStringLiteral("Linux 内核驱动");
 }
 
 int defaultGpioBoardProfileIndex()
@@ -428,12 +433,16 @@ std::unique_ptr<GpioWdtBackend> createGpioWdtBackendForProfile(int profileIndex)
     if (isU4282GpioMachine()) {
         return createU4282GpioWdtBackend();
     }
+    if (isSd64122Machine()) {
+        return createSd64122GpioWdtBackend();
+    }
     return std::unique_ptr<GpioWdtBackend>(new LinuxGpioWdtBackend());
 }
 
 bool isGpioWdtHardwareAvailable()
 {
     return isU4282GpioMachine()
+            || isSd64122Machine()
             || QFileInfo::exists(QString::fromLatin1(kGpioDevice))
             || !findLinuxGpioModulePath().isEmpty();
 }
