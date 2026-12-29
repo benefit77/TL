@@ -178,7 +178,13 @@ cp "$ICON_FILE" "$APPDIR/$APP_NAME.png"
 
 cat > "$APPDIR/apprun-hooks/10-bundled-libraries.sh" <<'EOF'
 appdir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-export LD_LIBRARY_PATH="$appdir/usr/lib:$appdir/usr/bin/cx:$appdir/usr/bin/zy:$appdir/usr/bin/libucan2:$appdir/usr/bin/u4282${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+library_path="$appdir/usr/lib"
+if [ -n "${APPIMAGE:-}" ]; then
+    appimage_dir="$(dirname "$APPIMAGE")"
+    library_path="$appimage_dir:$appimage_dir/cx:$appimage_dir/zy:$appimage_dir/libucan2:$appimage_dir/can/linux/cx:$appimage_dir/can/linux/zy:$appimage_dir/can/linux/tl:$appimage_dir/u4282:$appimage_dir/u4282/linux:$library_path"
+fi
+library_path="$library_path:$appdir/usr/bin/cx:$appdir/usr/bin/zy:$appdir/usr/bin/libucan2:$appdir/usr/bin/u4282"
+export LD_LIBRARY_PATH="$library_path${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 EOF
 
 echo "使用 linuxdeploy 收集 Qt 和系统依赖..."

@@ -249,7 +249,12 @@ export QT_QPA_PLATFORM_PLUGIN_PATH="$SELF_DIR/usr/plugins"
 export QT_PLUGIN_PATH="$SELF_DIR/usr/plugins"
 
 # 设置库路径
-export LD_LIBRARY_PATH="$SELF_DIR/usr/lib:$SELF_DIR/usr/bin:$SELF_DIR/usr/bin/u4282${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+LIBRARY_PATH="$SELF_DIR/usr/lib:$SELF_DIR/usr/bin:$SELF_DIR/usr/bin/u4282"
+if [ -n "${APPIMAGE:-}" ]; then
+    APPIMAGE_DIR="$(dirname "$APPIMAGE")"
+    LIBRARY_PATH="$APPIMAGE_DIR:$APPIMAGE_DIR/cx:$APPIMAGE_DIR/zy:$APPIMAGE_DIR/libucan2:$APPIMAGE_DIR/can/linux/cx:$APPIMAGE_DIR/can/linux/zy:$APPIMAGE_DIR/can/linux/tl:$APPIMAGE_DIR/u4282:$APPIMAGE_DIR/u4282/linux:$LIBRARY_PATH"
+fi
+export LD_LIBRARY_PATH="$LIBRARY_PATH${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 # 执行程序
 exec "$SELF_DIR/usr/bin/COM_and_RJ45_TEST" "$@"

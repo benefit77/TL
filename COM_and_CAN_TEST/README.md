@@ -64,6 +64,11 @@ Linux 只发布一个 AppImage。它使用 CentOS 7.9 的旧 glibc 环境构建�
 APPIMAGE_EXTRACT_AND_RUN=1 ./COM_and_RJ45_TEST-linux-x86_64.AppImage --tui
 ```
 
+动态库搜索优先级为：AppImage/程序同目录、同目录下的 `can/linux` 或
+`can/windows`、程序内置库、当前工作目录。需要覆盖内置驱动时，可以直接把
+厂商库放在 AppImage 同一目录；该目录也会加入 AppImage 的
+`LD_LIBRARY_PATH`，便于同时加载厂商库的附属 `.so`。
+
 需要启用的 CAN 厂商库要求如下，详细说明见
 [can/README.md](can/README.md)：
 
@@ -279,6 +284,8 @@ Linux 后端使用 `/dev/hzx_gpio` 和 `/dev/hzx_wdt`（或 `/dev/watchdog`）�
 Windows 后端使用项目内的 `libsiogpio` 和 WinRing0。Windows 构建会通过
 `qmake` 自动把 `WinRing0x64.sys`、`WinRing0x86.sys` 复制到可执行文件目录；
 运行时需要根据主板型号选择正确配置，并以管理员身份启动。
+程序退出时会关闭 WinRing0 设备句柄、停止并删除其临时内核驱动服务，释放
+`WinRing0*.sys`，不会继续占用原项目目录中的驱动文件。
 
 U4282 后端通过信步 `SvApiLib` 访问 SMBus 地址 `0x40` 上的 TCA9554：
 

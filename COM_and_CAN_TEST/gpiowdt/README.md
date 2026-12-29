@@ -28,6 +28,8 @@ Windows 后端是 `WindowsGpioWdtBackend`，复用 `源码-xl.zip` 中的
   GPIO1/ITE 兼容看门狗寄存器流程。
 - 设备：无需 `/dev` 节点，程序自动加载可执行文件同目录中的 WinRing0 驱动。
 - 权限：必须以管理员身份运行。
+- 清理：退出程序时停止并删除临时 WinRing0 服务，释放
+  `WinRing0x64.sys` / `WinRing0x86.sys` 文件占用。
 
 Windows 版本提供以下主板引脚配置：
 

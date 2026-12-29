@@ -47,6 +47,17 @@ mkdir -p "$APPDIR/usr/bin/cx"
 mkdir -p "$APPDIR/usr/bin/zy"
 mkdir -p "$APPDIR/usr/bin/libucan2"
 mkdir -p "$APPDIR/usr/bin/u4282"
+mkdir -p "$APPDIR/apprun-hooks"
+cat > "$APPDIR/apprun-hooks/10-external-libraries.sh" <<'HOOK_EOF'
+appdir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+library_path="$appdir/usr/lib"
+if [ -n "${APPIMAGE:-}" ]; then
+    appimage_dir="$(dirname "$APPIMAGE")"
+    library_path="$appimage_dir:$appimage_dir/cx:$appimage_dir/zy:$appimage_dir/libucan2:$appimage_dir/can/linux/cx:$appimage_dir/can/linux/zy:$appimage_dir/can/linux/tl:$appimage_dir/u4282:$appimage_dir/u4282/linux:$library_path"
+fi
+library_path="$library_path:$appdir/usr/bin/cx:$appdir/usr/bin/zy:$appdir/usr/bin/libucan2:$appdir/usr/bin/u4282"
+export LD_LIBRARY_PATH="$library_path${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+HOOK_EOF
 if [ -f "cx/libcontrolcan.so" ]; then cp "cx/libcontrolcan.so" "$APPDIR/usr/bin/cx/"; fi
 if [ -f "zy/libusbcan.so" ]; then cp "zy/libusbcan.so" "$APPDIR/usr/bin/zy/"; fi
 if [ -f "libucan2/libucan2.so" ]; then cp "libucan2/libucan2.so" "$APPDIR/usr/bin/libucan2/"; fi

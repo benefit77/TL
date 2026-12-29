@@ -8,34 +8,67 @@
 #include <QDir>
 #include <QProcessEnvironment>
 
-// 获取搜索路径列表：
-// 1. AppImage 所在目录（如果从 AppImage 运行）
-// 2. 应用程序所在目录
-// 3. 应用程序所在目录的子目录
+inline void appendUniqueSearchPath(QStringList &paths, const QString &path)
+{
+    if (path.isEmpty())
+        return;
+    const QString cleanPath = QDir::cleanPath(path);
+    if (!paths.contains(cleanPath))
+        paths.append(cleanPath);
+}
+
+inline QString appImageDirectory()
+{
+    const QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    QString appImagePath = env.value("APPIMAGE").trimmed();
+
+    // 某些启动器或 extract-and-run 场景可能只保留 APPDIR/ARGV0。
+    if (appImagePath.isEmpty() && !env.value("APPDIR").trimmed().isEmpty()) {
+        QString argv0 = env.value("ARGV0").trimmed();
+        if (argv0.isEmpty() && QCoreApplication::instance() != nullptr) {
+            const QStringList arguments = QCoreApplication::arguments();
+            if (!arguments.isEmpty())
+                argv0 = arguments.first();
+        }
+        if (!argv0.isEmpty()) {
+            const QFileInfo info(argv0);
+            if (info.isAbsolute() || info.exists())
+                appImagePath = info.absoluteFilePath();
+        }
+    }
+
+    if (appImagePath.isEmpty())
+        return QString();
+    return QFileInfo(appImagePath).absoluteDir().absolutePath();
+}
+
+// 获取搜索路径列表。每个根目录都先搜索目录本身，再搜索子目录，
+// 保证与 AppImage/可执行文件放在同一目录的库具有最高优先级。
 inline QStringList getLibSearchPaths(const QString &subDir = QString())
 {
     QStringList paths;
 
     // 1. AppImage 所在目录
-    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
-    if (env.contains("APPIMAGE")) {
-        QString appImagePath = env.value("APPIMAGE");
-        QString appImageDir = QFileInfo(appImagePath).absolutePath();
+    const QString appImageDir = appImageDirectory();
+    if (!appImageDir.isEmpty()) {
+        appendUniqueSearchPath(paths, appImageDir);
         if (!subDir.isEmpty())
-            paths << (appImageDir + "/" + subDir);
-        paths << appImageDir;
+            appendUniqueSearchPath(paths, appImageDir + "/" + subDir);
     }
 
     // 2. 应用程序所在目录
-    QString appDir = QCoreApplication::applicationDirPath();
-    if (!subDir.isEmpty())
-        paths << (appDir + "/" + subDir);
-    paths << appDir;
+    if (QCoreApplication::instance() != nullptr) {
+        const QString appDir = QCoreApplication::applicationDirPath();
+        appendUniqueSearchPath(paths, appDir);
+        if (!subDir.isEmpty())
+            appendUniqueSearchPath(paths, appDir + "/" + subDir);
+    }
 
     // 3. 当前工作目录
+    const QString currentDir = QDir::currentPath();
+    appendUniqueSearchPath(paths, currentDir);
     if (!subDir.isEmpty())
-        paths << (QDir::currentPath() + "/" + subDir);
-    paths << QDir::currentPath();
+        appendUniqueSearchPath(paths, currentDir + "/" + subDir);
 
     return paths;
 }

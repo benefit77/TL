@@ -32,36 +32,135 @@ static DWORD _global_win32_last_error = 0;
 static SC_HANDLE _global_service_manager_handle = NULL;
 static HANDLE _global_winring0_driver_handle = INVALID_HANDLE_VALUE;
 
+static void _close_winring0_device() {
+    if (_global_winring0_driver_handle != INVALID_HANDLE_VALUE) {
+        CloseHandle(_global_winring0_driver_handle);
+        _global_winring0_driver_handle = INVALID_HANDLE_VALUE;
+    }
+}
+
+static void _close_winring0_service_manager() {
+    if (_global_service_manager_handle != NULL) {
+        CloseServiceHandle(_global_service_manager_handle);
+        _global_service_manager_handle = NULL;
+    }
+}
+
+static bool _wait_winring0_service_state(
+    SC_HANDLE service_handle,
+    DWORD desired_state,
+    DWORD timeout_ms
+) {
+    SERVICE_STATUS service_status;
+    DWORD elapsed_ms = 0;
+    while (elapsed_ms <= timeout_ms) {
+        if (!QueryServiceStatus(service_handle, &service_status)) {
+            _global_win32_last_error = GetLastError();
+            return false;
+        }
+        if (service_status.dwCurrentState == desired_state) {
+            return true;
+        }
+        Sleep(50);
+        elapsed_ms += 50;
+    }
+    return false;
+}
+
 static bool _stop_winring0_driver() {
     SC_HANDLE service_handle = NULL;
-    BOOL win32_ret_bool = FALSE;
     bool ret_bool = false;
-
+    DWORD error_code = ERROR_SUCCESS;
     SERVICE_STATUS service_status;
+
+    if (_global_service_manager_handle == NULL) {
+        return false;
+    }
+
     service_handle = OpenServiceW(
         _global_service_manager_handle,
         _global_winring0_driver_id,
-        SERVICE_ALL_ACCESS
+        SERVICE_STOP | SERVICE_QUERY_STATUS
     );
     if (service_handle == NULL) {
         _global_win32_last_error = GetLastError();
-        ret_bool = false;
+        return _global_win32_last_error == ERROR_SERVICE_DOES_NOT_EXIST;
     }
-    else {
-        win32_ret_bool = ControlService(
+
+    if (!QueryServiceStatus(service_handle, &service_status)) {
+        _global_win32_last_error = GetLastError();
+        CloseServiceHandle(service_handle);
+        return false;
+    }
+    if (service_status.dwCurrentState == SERVICE_STOPPED) {
+        CloseServiceHandle(service_handle);
+        return true;
+    }
+
+    if (!ControlService(
             service_handle,
             SERVICE_CONTROL_STOP,
             &service_status
-        );
-        if (win32_ret_bool) {
-            win32_ret_bool = CloseServiceHandle(service_handle);
+        )) {
+        error_code = GetLastError();
+        if (error_code == ERROR_SERVICE_NOT_ACTIVE) {
+            CloseServiceHandle(service_handle);
+            return true;
         }
-        else {
-            _global_win32_last_error = GetLastError();
+        if (error_code != ERROR_SERVICE_CANNOT_ACCEPT_CTRL
+                && error_code != ERROR_SERVICE_REQUEST_TIMEOUT) {
+            _global_win32_last_error = error_code;
+            CloseServiceHandle(service_handle);
             ret_bool = false;
+            return ret_bool;
         }
     }
+
+    ret_bool = _wait_winring0_service_state(
+        service_handle,
+        SERVICE_STOPPED,
+        5000
+    );
+    CloseServiceHandle(service_handle);
     return ret_bool;
+}
+
+static bool _delete_winring0_driver() {
+    SC_HANDLE service_handle = NULL;
+    BOOL win32_ret = FALSE;
+    DWORD error_code = ERROR_SUCCESS;
+
+    if (_global_service_manager_handle == NULL) {
+        return false;
+    }
+
+    service_handle = OpenServiceW(
+        _global_service_manager_handle,
+        _global_winring0_driver_id,
+        DELETE | SERVICE_QUERY_STATUS
+    );
+    if (service_handle == NULL) {
+        _global_win32_last_error = GetLastError();
+        return _global_win32_last_error == ERROR_SERVICE_DOES_NOT_EXIST
+            || _global_win32_last_error == ERROR_SERVICE_MARKED_FOR_DELETE;
+    }
+
+    win32_ret = DeleteService(service_handle);
+    if (!win32_ret) {
+        error_code = GetLastError();
+        _global_win32_last_error = error_code;
+    }
+    CloseServiceHandle(service_handle);
+    return win32_ret
+        || error_code == ERROR_SERVICE_DOES_NOT_EXIST
+        || error_code == ERROR_SERVICE_MARKED_FOR_DELETE;
+}
+
+static void _cleanup_failed_winring0_init() {
+    _close_winring0_device();
+    _stop_winring0_driver();
+    _delete_winring0_driver();
+    _close_winring0_service_manager();
 }
 
 static bool _load_wiring0_driver() {
@@ -86,12 +185,18 @@ static bool _load_wiring0_driver() {
     if (service_handle == NULL) {
         _global_win32_last_error = GetLastError();
         if (_global_win32_last_error == ERROR_SERVICE_EXISTS) {
-            _stop_winring0_driver();
+            if (!_stop_winring0_driver()) {
+                return false;
+            }
             service_handle = OpenServiceW(
                 _global_service_manager_handle,
                 _global_winring0_driver_id,
-                SERVICE_ALL_ACCESS
+                SERVICE_CHANGE_CONFIG | SERVICE_QUERY_STATUS
             );
+            if (service_handle == NULL) {
+                _global_win32_last_error = GetLastError();
+                return false;
+            }
             win32_ret = ChangeServiceConfigW(
                 service_handle,
                 SERVICE_NO_CHANGE,
@@ -106,10 +211,10 @@ static bool _load_wiring0_driver() {
                 NULL
             );
             if (!win32_ret) {
-                // failed to change service's binary path
+                _global_win32_last_error = GetLastError();
             }
             CloseServiceHandle(service_handle);
-            ret = true;
+            ret = win32_ret ? true : false;
         }
         else {
             ret = false;
@@ -216,38 +321,44 @@ bool winring0_Init() {
         return false;
     }
     if (!_load_wiring0_driver()) {
+        _cleanup_failed_winring0_init();
         return false;
     }
     //_stop_winring0_driver();
     if (!_start_winring0_driver()) {
+        _cleanup_failed_winring0_init();
         return false;
     }
-    _global_winring0_driver_handle = CreateFileW(
-        L"\\\\.\\WinRing0_1_2_0",
-        GENERIC_READ | GENERIC_WRITE,
-        0,
-        NULL,
-        OPEN_EXISTING,
-        FILE_ATTRIBUTE_NORMAL,
-        NULL
-    );
+    for (int attempt = 0; attempt < 20; ++attempt) {
+        _global_winring0_driver_handle = CreateFileW(
+            L"\\\\.\\WinRing0_1_2_0",
+            GENERIC_READ | GENERIC_WRITE,
+            0,
+            NULL,
+            OPEN_EXISTING,
+            FILE_ATTRIBUTE_NORMAL,
+            NULL
+        );
+        if (_global_winring0_driver_handle != INVALID_HANDLE_VALUE) {
+            break;
+        }
+        Sleep(50);
+    }
     if (_global_winring0_driver_handle == INVALID_HANDLE_VALUE) {
         _global_win32_last_error = GetLastError();
-        //if (_global_win32_last_error == ERROR_FILE_NOT_FOUND) { }
+        _cleanup_failed_winring0_init();
         return false;
     }
     return true;
 }
 
 void winring0_Deinit() {
-    if (_global_winring0_driver_handle == INVALID_HANDLE_VALUE) {
-        return;
+    _close_winring0_device();
+    if (_global_service_manager_handle != NULL) {
+        _stop_winring0_driver();
+        _delete_winring0_driver();
+        _close_winring0_service_manager();
     }
-#ifdef _DEBUG
-    BOOL win32_ret_bool = FALSE;
-#endif
-    CloseHandle(_global_winring0_driver_handle);
-    _global_winring0_driver_handle = INVALID_HANDLE_VALUE;
 }
 
 void winring0_WriteToIoPortByte(uint16_t port, uint8_t value) {

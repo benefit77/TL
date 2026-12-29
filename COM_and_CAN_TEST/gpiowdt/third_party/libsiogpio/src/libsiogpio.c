@@ -59,6 +59,9 @@ bool libsiogpio_Init() {
 
 void libsiogpio_Deinit() {
     if (!_global_libsiogpio_inited) {
+#ifdef _WIN32
+        winring0_Deinit();
+#endif
         return;
     }
     sio_exit_mb_pnp_mode();
