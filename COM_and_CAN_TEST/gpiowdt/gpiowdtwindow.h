@@ -38,6 +38,8 @@ private:
     void setupUi();
     void refreshDeviceStatus();
     void setupBoardProfileSelector();
+    void applyBoardProfileSelection(int profileIndex);
+    void refreshBackendUi();
     void initOutputs();
     bool setGpioLevel(int pinIndex, bool high);
     int  getGpioLevel(int pinIndex);
@@ -48,6 +50,8 @@ private:
 
     QPushButton *btnOut[MAX_GPIO] = {nullptr};
     QLabel      *lblIn[MAX_GPIO] = {nullptr};
+    QLabel      *lblOutName[4] = {nullptr, nullptr, nullptr, nullptr};
+    QLabel      *lblInName[4] = {nullptr, nullptr, nullptr, nullptr};
     QLabel      *gpioStatusLabel = nullptr;
 
     // ==== WDT ====

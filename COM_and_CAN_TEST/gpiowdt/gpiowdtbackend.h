@@ -40,6 +40,9 @@ public:
 };
 
 std::unique_ptr<GpioWdtBackend> createGpioWdtBackend();
+std::unique_ptr<GpioWdtBackend> createGpioWdtBackendForProfile(int profileIndex);
+QStringList availableGpioBoardProfiles();
+int defaultGpioBoardProfileIndex();
 bool isGpioWdtHardwareAvailable();
 
 #endif // GPIOWDTBACKEND_H

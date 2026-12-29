@@ -127,6 +127,9 @@ bool isU4282GpioMachine()
     if (config.u4282Mode == U4282GpioMode::Disabled) {
         return false;
     }
+    if (config.forcedBoardProfile >= 0) {
+        return config.forcedBoardProfile == 5;
+    }
 
     return normalizedIdentityText(machineIdentity())
             .contains(QStringLiteral("U4282"));

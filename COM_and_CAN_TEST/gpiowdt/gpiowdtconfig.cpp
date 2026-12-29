@@ -49,6 +49,10 @@ int parseBoardProfile(const QString &value)
             || token.contains(QStringLiteral("c641"))) {
         return 4;
     }
+    if (token == QStringLiteral("5")
+            || token.contains(QStringLiteral("u4282"))) {
+        return 5;
+    }
     return -1;
 }
 

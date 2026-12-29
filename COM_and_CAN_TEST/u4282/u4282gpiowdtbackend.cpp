@@ -147,7 +147,7 @@ int U4282GpioWdtBackend::maxWatchdogTimeout() const
 
 QStringList U4282GpioWdtBackend::boardProfiles() const
 {
-    return QStringList() << QStringLiteral("U4282 (TCA9554 @ 0x40)");
+    return QStringList() << u4282GpioBoardProfileName();
 }
 
 int U4282GpioWdtBackend::defaultBoardProfile() const
@@ -168,4 +168,9 @@ int U4282GpioWdtBackend::boardProfile() const
 std::unique_ptr<GpioWdtBackend> createU4282GpioWdtBackend()
 {
     return std::unique_ptr<GpioWdtBackend>(new U4282GpioWdtBackend());
+}
+
+QString u4282GpioBoardProfileName()
+{
+    return QStringLiteral("U4282 (TCA9554 @ 0x40)");
 }

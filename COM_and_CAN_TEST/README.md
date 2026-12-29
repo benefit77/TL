@@ -241,7 +241,8 @@ Linux 下满足以下任一条件时显示：
 
 Windows 下会读取 BIOS/SMBIOS 主板型号，只对已支持的
 `(C19,C43,C58,C81)`、`C110`、`C365`、`TL670`、`C641` 主板显示；识别到
-`U4282` 时自动切换到 TCA9554 GPIO 后端。
+`U4282` 时自动切换到 TCA9554 GPIO 后端。主板下拉框也会列出
+`U4282 (TCA9554 @ 0x40)`，可以和其他主板配置直接手动切换。
 其他主板默认隐藏，不会初始化 WinRing0。
 
 不满足条件时，GUI 会隐藏右侧面板，TUI 会隐藏 GPIO 菜单。可以使用
@@ -260,7 +261,7 @@ Windows 下会读取 BIOS/SMBIOS 主板型号，只对已支持的
 mode=auto
 
 # Windows 型号识别兜底：
-# c19_c43_c58_c81 / c110 / c365 / tl670 / c641 / auto
+# c19_c43_c58_c81 / c110 / c365 / tl670 / c641 / u4282 / auto
 windows_profile=auto
 
 # U4282 TCA9554 后端：

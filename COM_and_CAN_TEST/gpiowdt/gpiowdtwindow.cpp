@@ -20,38 +20,24 @@ GpioWdtWindow::GpioWdtWindow(QWidget *parent)
     : QWidget(parent)
     , backend(createGpioWdtBackend())
 {
-    setWindowTitle(backend->supportsWatchdog()
-                   ? "GPIO 与看门狗控制"
-                   : "U4282 GPIO 控制");
     setupUi();
-
     setupBoardProfileSelector();
 
     QString errorMessage;
     if (!backend->initialize(&errorMessage)) {
         qWarning() << "Hardware backend initialization failed:" << errorMessage;
     }
-    refreshDeviceStatus();
-
-    if (backend->supportsWatchdog()) {
-        timeoutSpinBox->setRange(10, backend->maxWatchdogTimeout());
-        currentTimeout = backend->watchdogTimeout();
-        timeoutSpinBox->setValue(qBound(10, currentTimeout,
-                                        backend->maxWatchdogTimeout()));
-    }
-    initOutputs();
+    refreshBackendUi();
 
     // 定时轮询 GPIO 输入状态
     pollTimer = new QTimer(this);
     connect(pollTimer, &QTimer::timeout, this, &GpioWdtWindow::updateInputs);
     pollTimer->start(200);
 
-    if (backend->supportsWatchdog()) {
-        // 看门狗状态更新定时器 (1 秒)
-        wdtTimer = new QTimer(this);
-        connect(wdtTimer, &QTimer::timeout, this, &GpioWdtWindow::updateWdtStatus);
-        wdtTimer->start(1000);
-    }
+    // 看门狗状态更新定时器 (1 秒)
+    wdtTimer = new QTimer(this);
+    connect(wdtTimer, &QTimer::timeout, this, &GpioWdtWindow::updateWdtStatus);
+    wdtTimer->start(1000);
 
 #ifdef Q_OS_WIN
     resize(700, 520);
@@ -75,16 +61,14 @@ void GpioWdtWindow::setupUi()
     mainLayout->setSpacing(15);
 
 #ifdef Q_OS_WIN
-    if (backend->boardProfiles().size() > 1) {
-        QGroupBox *profileGroup = new QGroupBox("Windows 主板配置", this);
-        QHBoxLayout *profileLayout = new QHBoxLayout(profileGroup);
-        profileLayout->addWidget(new QLabel("主板型号:", this));
-        boardProfileCombo = new QComboBox(profileGroup);
-        boardProfileCombo->addItems(backend->boardProfiles());
-        boardProfileCombo->setCurrentIndex(backend->defaultBoardProfile());
-        profileLayout->addWidget(boardProfileCombo, 1);
-        mainLayout->addWidget(profileGroup);
-    }
+    QGroupBox *profileGroup = new QGroupBox("Windows 主板配置", this);
+    QHBoxLayout *profileLayout = new QHBoxLayout(profileGroup);
+    profileLayout->addWidget(new QLabel("主板型号:", this));
+    boardProfileCombo = new QComboBox(profileGroup);
+    boardProfileCombo->addItems(availableGpioBoardProfiles());
+    boardProfileCombo->setCurrentIndex(defaultGpioBoardProfileIndex());
+    profileLayout->addWidget(boardProfileCombo, 1);
+    mainLayout->addWidget(profileGroup);
 #endif
 
     // ================== GPIO 组 ==================
@@ -103,7 +87,8 @@ void GpioWdtWindow::setupUi()
         QString label = QString("OUT%1 (%2)")
                 .arg(i + 1)
                 .arg(backend->gpioPinDisplayName(pinIndex));
-        gpioGrid->addWidget(new QLabel(label), i+1, 0);
+        lblOutName[i] = new QLabel(label);
+        gpioGrid->addWidget(lblOutName[i], i+1, 0);
 
         QPushButton *btn = new QPushButton("-", this);
         btn->setFixedSize(100, 32);
@@ -123,7 +108,8 @@ void GpioWdtWindow::setupUi()
         QString label = QString("IN%1 (%2)")
                 .arg(i + 1)
                 .arg(backend->gpioPinDisplayName(pinIndex));
-        gpioGrid->addWidget(new QLabel(label), i+1, 2);
+        lblInName[i] = new QLabel(label);
+        gpioGrid->addWidget(lblInName[i], i+1, 2);
 
         QLabel *lbl = new QLabel("-", this);
         lbl->setFixedSize(80, 32);
@@ -144,18 +130,15 @@ void GpioWdtWindow::setupUi()
     mainLayout->addWidget(gpioGroup);
 
     // ================== 看门狗组 ==================
-    if (!backend->supportsWatchdog()) {
-        return;
-    }
-
     wdtGroup = new QGroupBox("看门狗控制", this);
     QVBoxLayout *wdtLayout = new QVBoxLayout(wdtGroup);
 
     QHBoxLayout *timeoutRow = new QHBoxLayout();
     timeoutRow->addWidget(new QLabel("超时时间 (秒):", this));
     timeoutSpinBox = new QSpinBox(this);
-    timeoutSpinBox->setRange(10, backend->maxWatchdogTimeout());
-    timeoutSpinBox->setValue(60);
+    const int maxTimeout = qMax(10, backend->maxWatchdogTimeout());
+    timeoutSpinBox->setRange(10, maxTimeout);
+    timeoutSpinBox->setValue(qMin(60, maxTimeout));
     timeoutRow->addWidget(timeoutSpinBox);
 
     btnSetTimeout = new QPushButton("设置", this);
@@ -194,6 +177,7 @@ void GpioWdtWindow::setupUi()
     wdtLayout->addWidget(wdtStatusLabel);
 
     mainLayout->addWidget(wdtGroup);
+    wdtGroup->setVisible(backend->supportsWatchdog());
 
     QFrame *line = new QFrame(this);
     line->setFrameShape(QFrame::HLine);
@@ -211,31 +195,82 @@ void GpioWdtWindow::setupBoardProfileSelector()
         return;
     }
 
-    backend->setBoardProfile(boardProfileCombo->currentIndex());
     connect(boardProfileCombo,
             QOverload<int>::of(&QComboBox::currentIndexChanged),
             this,
             [this](int profileIndex) {
-        if (!backend->setBoardProfile(profileIndex)) {
-            gpioStatusLabel->setStyleSheet("color: red;");
-            gpioStatusLabel->setText("切换主板配置失败");
-            return;
-        }
-
-        QString errorMessage;
-        if (!backend->initialize(&errorMessage)) {
-            qWarning() << "Hardware backend reinitialization failed:" << errorMessage;
-        }
-        watchdogStarted = false;
-        if (timeoutSpinBox && backend->supportsWatchdog()) {
-            currentTimeout = backend->watchdogTimeout();
-            timeoutSpinBox->setValue(qBound(10, currentTimeout,
-                                           backend->maxWatchdogTimeout()));
-        }
-        refreshDeviceStatus();
-        initOutputs();
+        applyBoardProfileSelection(profileIndex);
     });
 #endif
+}
+
+void GpioWdtWindow::applyBoardProfileSelection(int profileIndex)
+{
+#ifdef Q_OS_WIN
+    std::unique_ptr<GpioWdtBackend> selected =
+            createGpioWdtBackendForProfile(profileIndex);
+    if (!selected) {
+        gpioStatusLabel->setStyleSheet("color: red;");
+        gpioStatusLabel->setText("切换主板配置失败");
+        return;
+    }
+
+    watchdogStarted = false;
+    backend->shutdown();
+    backend = std::move(selected);
+
+    QString errorMessage;
+    if (!backend->initialize(&errorMessage)) {
+        qWarning() << "Hardware backend reinitialization failed:" << errorMessage;
+    }
+    refreshBackendUi();
+#else
+    Q_UNUSED(profileIndex);
+#endif
+}
+
+void GpioWdtWindow::refreshBackendUi()
+{
+    setWindowTitle(backend->supportsWatchdog()
+                   ? "GPIO 与看门狗控制"
+                   : "U4282 GPIO 控制");
+
+    for (int i = 0; i < 4; ++i) {
+        if (lblOutName[i]) {
+            lblOutName[i]->setText(
+                        QString("OUT%1 (%2)")
+                        .arg(i + 1)
+                        .arg(backend->gpioPinDisplayName(OUTPUT_PINS[i])));
+        }
+        if (lblInName[i]) {
+            lblInName[i]->setText(
+                        QString("IN%1 (%2)")
+                        .arg(i + 1)
+                        .arg(backend->gpioPinDisplayName(INPUT_PINS[i])));
+        }
+        if (lblIn[i]) {
+            lblIn[i]->setText("-");
+            lblIn[i]->setStyleSheet(
+                        "background-color: #e0e0e0; border-radius: 4px; font-size: 14px;");
+        }
+    }
+
+    if (wdtGroup) {
+        const bool supportsWatchdog = backend->supportsWatchdog();
+        wdtGroup->setVisible(supportsWatchdog);
+        if (supportsWatchdog && timeoutSpinBox) {
+            const int maxTimeout = qMax(10, backend->maxWatchdogTimeout());
+            timeoutSpinBox->setRange(10, maxTimeout);
+            currentTimeout = backend->watchdogTimeout();
+            if (currentTimeout <= 0) {
+                currentTimeout = qMin(60, maxTimeout);
+            }
+            timeoutSpinBox->setValue(qBound(10, currentTimeout, maxTimeout));
+        }
+    }
+
+    refreshDeviceStatus();
+    initOutputs();
 }
 
 void GpioWdtWindow::refreshDeviceStatus()
@@ -247,7 +282,7 @@ void GpioWdtWindow::refreshDeviceStatus()
     }
     gpioStatusLabel->setText(backend->gpioStatusText());
 
-    if (!wdtStatusLabel) {
+    if (!wdtStatusLabel || !backend->supportsWatchdog()) {
         return;
     }
 

@@ -17,7 +17,11 @@ U4282 没有独立看门狗通道，因此识别为 U4282 时主界面会隐藏�
 ## 设备选择
 
 默认从 Linux `/sys/class/dmi/id/*` 或 Windows BIOS/SMBIOS 信息中查找
-`U4282`。也可以在 `COM_and_CAN_TEST.ini` 中设置：
+`U4282`。Windows 的主板下拉框也已包含 `U4282 (TCA9554 @ 0x40)`，
+可与其他主板配置直接切换；选择 U4282 后会自动关闭 WinRing0 服务并改用
+TCA9554。
+
+也可以在 `COM_and_CAN_TEST.ini` 中设置：
 
 ```ini
 [GPIO]

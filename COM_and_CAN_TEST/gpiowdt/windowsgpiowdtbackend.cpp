@@ -369,7 +369,7 @@ QStringList WindowsGpioWdtBackend::boardProfiles() const
 int WindowsGpioWdtBackend::defaultBoardProfile() const
 {
     const int profile = detectedBoardProfile();
-    return profile >= 0 ? profile : 0;
+    return profile >= 0 && profile < kBoardProfileCount ? profile : 0;
 }
 
 bool WindowsGpioWdtBackend::setBoardProfile(int profileIndex)
@@ -463,10 +463,44 @@ void WindowsGpioWdtBackend::closeDevices()
 
 std::unique_ptr<GpioWdtBackend> createGpioWdtBackend()
 {
+    return createGpioWdtBackendForProfile(defaultGpioBoardProfileIndex());
+}
+
+QStringList availableGpioBoardProfiles()
+{
+    QStringList result;
+    for (int i = 0; i < kBoardProfileCount; ++i) {
+        result << QString::fromLatin1(kBoardProfiles[i].name);
+    }
+    result << u4282GpioBoardProfileName();
+    return result;
+}
+
+int defaultGpioBoardProfileIndex()
+{
     if (isU4282GpioMachine()) {
+        return kBoardProfileCount;
+    }
+
+    const int profile = detectedBoardProfile();
+    return profile >= 0 && profile < kBoardProfileCount ? profile : 0;
+}
+
+std::unique_ptr<GpioWdtBackend> createGpioWdtBackendForProfile(int profileIndex)
+{
+    if (profileIndex == kBoardProfileCount) {
         return createU4282GpioWdtBackend();
     }
-    return std::unique_ptr<GpioWdtBackend>(new WindowsGpioWdtBackend());
+    if (profileIndex < 0 || profileIndex >= kBoardProfileCount) {
+        return std::unique_ptr<GpioWdtBackend>();
+    }
+
+    WindowsGpioWdtBackend *backend = new WindowsGpioWdtBackend();
+    if (!backend->setBoardProfile(profileIndex)) {
+        delete backend;
+        return std::unique_ptr<GpioWdtBackend>();
+    }
+    return std::unique_ptr<GpioWdtBackend>(backend);
 }
 
 bool isGpioWdtHardwareAvailable()
@@ -476,5 +510,6 @@ bool isGpioWdtHardwareAvailable()
     }
     // Windows 版按主板型号白名单决定是否显示 GPIO 功能。未识别的主板
     // 默认隐藏，避免无关主板或没有对应 GPIO 接口的机器加载 WinRing0。
-    return detectedBoardProfile() >= 0;
+    const int profile = detectedBoardProfile();
+    return profile >= 0 && profile < kBoardProfileCount;
 }

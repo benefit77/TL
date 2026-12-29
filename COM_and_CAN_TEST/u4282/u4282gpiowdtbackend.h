@@ -43,5 +43,6 @@ private:
 };
 
 std::unique_ptr<GpioWdtBackend> createU4282GpioWdtBackend();
+QString u4282GpioBoardProfileName();
 
 #endif // U4282GPIOWDTBACKEND_H

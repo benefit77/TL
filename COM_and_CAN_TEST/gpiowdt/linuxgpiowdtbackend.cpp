@@ -404,6 +404,27 @@ bool LinuxGpioWdtBackend::isModuleLoaded() const
 
 std::unique_ptr<GpioWdtBackend> createGpioWdtBackend()
 {
+    return createGpioWdtBackendForProfile(defaultGpioBoardProfileIndex());
+}
+
+QStringList availableGpioBoardProfiles()
+{
+    return QStringList()
+            << (isU4282GpioMachine()
+                ? u4282GpioBoardProfileName()
+                : QStringLiteral("Linux 内核驱动"));
+}
+
+int defaultGpioBoardProfileIndex()
+{
+    return 0;
+}
+
+std::unique_ptr<GpioWdtBackend> createGpioWdtBackendForProfile(int profileIndex)
+{
+    if (profileIndex != 0) {
+        return std::unique_ptr<GpioWdtBackend>();
+    }
     if (isU4282GpioMachine()) {
         return createU4282GpioWdtBackend();
     }
