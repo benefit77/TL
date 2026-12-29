@@ -90,40 +90,6 @@ GpioRuntimeConfig loadConfig()
     GpioRuntimeConfig result;
     result.visibilityMode = GpioVisibilityMode::Auto;
     result.forcedBoardProfile = -1;
-    result.u4282Mode = U4282GpioMode::Auto;
-    result.sd64122Mode = Sd64122GpioMode::Auto;
-
-    const QString environmentMode = normalizedToken(
-                qgetenv("COM_CAN_TEST_U4282"));
-    if (environmentMode == QStringLiteral("1")
-            || environmentMode == QStringLiteral("true")
-            || environmentMode == QStringLiteral("on")
-            || environmentMode == QStringLiteral("yes")
-            || environmentMode == QStringLiteral("tca9554")) {
-        result.u4282Mode = U4282GpioMode::Enabled;
-    } else if (environmentMode == QStringLiteral("0")
-               || environmentMode == QStringLiteral("false")
-               || environmentMode == QStringLiteral("off")
-               || environmentMode == QStringLiteral("no")
-               || environmentMode == QStringLiteral("disable")) {
-        result.u4282Mode = U4282GpioMode::Disabled;
-    }
-
-    const QString sd64122EnvironmentMode = normalizedToken(
-                qgetenv("COM_CAN_TEST_SD64122"));
-    if (sd64122EnvironmentMode == QStringLiteral("1")
-            || sd64122EnvironmentMode == QStringLiteral("true")
-            || sd64122EnvironmentMode == QStringLiteral("on")
-            || sd64122EnvironmentMode == QStringLiteral("yes")
-            || sd64122EnvironmentMode == QStringLiteral("enable")) {
-        result.sd64122Mode = Sd64122GpioMode::Enabled;
-    } else if (sd64122EnvironmentMode == QStringLiteral("0")
-               || sd64122EnvironmentMode == QStringLiteral("false")
-               || sd64122EnvironmentMode == QStringLiteral("off")
-               || sd64122EnvironmentMode == QStringLiteral("no")
-               || sd64122EnvironmentMode == QStringLiteral("disable")) {
-        result.sd64122Mode = Sd64122GpioMode::Disabled;
-    }
 
     for (const QString &candidate : configCandidates()) {
         if (!QFileInfo::exists(candidate)) {
@@ -152,50 +118,6 @@ GpioRuntimeConfig loadConfig()
                     QStringLiteral("windows_profile"),
                     QStringLiteral("auto")).toString();
         result.forcedBoardProfile = parseBoardProfile(profile);
-
-        if (environmentMode.isEmpty()
-                || environmentMode == QStringLiteral("auto")) {
-            const QString u4282 = normalizedToken(settings.value(
-                        QStringLiteral("u4282"),
-                        QStringLiteral("auto")).toString());
-            if (u4282 == QStringLiteral("1")
-                    || u4282 == QStringLiteral("true")
-                    || u4282 == QStringLiteral("on")
-                    || u4282 == QStringLiteral("show")
-                    || u4282 == QStringLiteral("tca9554")) {
-                result.u4282Mode = U4282GpioMode::Enabled;
-            } else if (u4282 == QStringLiteral("0")
-                       || u4282 == QStringLiteral("false")
-                       || u4282 == QStringLiteral("off")
-                       || u4282 == QStringLiteral("hide")
-                       || u4282 == QStringLiteral("disable")) {
-                result.u4282Mode = U4282GpioMode::Disabled;
-            } else {
-                result.u4282Mode = U4282GpioMode::Auto;
-            }
-        }
-
-        if (sd64122EnvironmentMode.isEmpty()
-                || sd64122EnvironmentMode == QStringLiteral("auto")) {
-            const QString sd64122 = normalizedToken(settings.value(
-                        QStringLiteral("sd64122"),
-                        QStringLiteral("auto")).toString());
-            if (sd64122 == QStringLiteral("1")
-                    || sd64122 == QStringLiteral("true")
-                    || sd64122 == QStringLiteral("on")
-                    || sd64122 == QStringLiteral("show")
-                    || sd64122 == QStringLiteral("enable")) {
-                result.sd64122Mode = Sd64122GpioMode::Enabled;
-            } else if (sd64122 == QStringLiteral("0")
-                       || sd64122 == QStringLiteral("false")
-                       || sd64122 == QStringLiteral("off")
-                       || sd64122 == QStringLiteral("hide")
-                       || sd64122 == QStringLiteral("disable")) {
-                result.sd64122Mode = Sd64122GpioMode::Disabled;
-            } else {
-                result.sd64122Mode = Sd64122GpioMode::Auto;
-            }
-        }
         settings.endGroup();
         result.sourceFile = candidate;
         break;

@@ -9,23 +9,9 @@ enum class GpioVisibilityMode {
     Hide
 };
 
-enum class U4282GpioMode {
-    Auto,
-    Enabled,
-    Disabled
-};
-
-enum class Sd64122GpioMode {
-    Auto,
-    Enabled,
-    Disabled
-};
-
 struct GpioRuntimeConfig {
     GpioVisibilityMode visibilityMode;
     int forcedBoardProfile;
-    U4282GpioMode u4282Mode;
-    Sd64122GpioMode sd64122Mode;
     QString sourceFile;
 };
 

@@ -6,12 +6,6 @@
 bool isU4282GpioMachine()
 {
     const GpioRuntimeConfig &config = gpioRuntimeConfig();
-    if (config.u4282Mode == U4282GpioMode::Enabled) {
-        return true;
-    }
-    if (config.u4282Mode == U4282GpioMode::Disabled) {
-        return false;
-    }
     if (config.forcedBoardProfile >= 0) {
         return config.forcedBoardProfile == 5;
     }

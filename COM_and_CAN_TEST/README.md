@@ -265,22 +265,13 @@ mode=auto
 # Windows 型号识别兜底：
 # c19_c43_c58_c81 / c110 / c365 / tl670 / c641 / u4282 / sd64122 / auto
 windows_profile=auto
-
-# U4282 TCA9554 后端：
-# auto / tca9554 / off
-u4282=auto
-
-# SD64122 12V 电源后端：
-# auto / enable / disable
-sd64122=auto
 ```
 
 也可以使用环境变量 `COM_CAN_TEST_CONFIG=/path/to/file.ini` 指定其他配置文件。
-临时指定 U4282 后端可使用 `COM_CAN_TEST_U4282=tca9554` 或
-`COM_CAN_TEST_U4282=off`。
-SD64122 可使用 `COM_CAN_TEST_SD64122=enable` 或
-`COM_CAN_TEST_SD64122=disable`。
 优先级从高到低为：命令行参数、环境变量、配置文件、自动硬件检测。
+在 Windows 界面中直接选择主板型号即可切换对应后端，例如选择
+`U4282 (TCA9554 @ 0x40)` 使用 TCA9554，选择
+`SD64122 (USB/RS232 12V)` 使用 I/O `0xA06`。
 
 支持该功能时，串口测试区域右侧会显示独立的“GPIO / 看门狗控制”面板，包含：
 

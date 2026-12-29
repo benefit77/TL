@@ -10,16 +10,5 @@
 Windows 主板下拉框提供 `SD64122 (USB/RS232 12V)`。BIOS/SMBIOS 型号包含
 `SD64122` 时会自动选择，也可以手动切换。
 
-配置文件 `COM_and_CAN_TEST.ini` 支持：
-
-```ini
-[GPIO]
-sd64122=auto
-# auto / enable / disable
-```
-
-临时强制指定可使用：
-
-```bash
-COM_CAN_TEST_SD64122=enable ./COM_and_RJ45_TEST --tui
-```
+不再需要单独的 `sd64122=` 配置项：界面下拉框选 SD64122 即使用
+I/O `0xA06` 后端；未识别主板时可使用全局 `windows_profile=sd64122`。

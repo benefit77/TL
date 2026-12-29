@@ -21,22 +21,8 @@ U4282 没有独立看门狗通道，因此识别为 U4282 时主界面会隐藏�
 可与其他主板配置直接切换；选择 U4282 后会自动关闭 WinRing0 服务并改用
 TCA9554。
 
-也可以在 `COM_and_CAN_TEST.ini` 中设置：
-
-```ini
-[GPIO]
-u4282=auto
-# auto: 按机器型号自动识别
-# tca9554: 强制使用 U4282 TCA9554 后端
-# off: 禁用 U4282 TCA9554 后端
-```
-
-临时调试可使用环境变量：
-
-```bash
-COM_CAN_TEST_U4282=tca9554 ./COM_and_RJ45_TEST --tui
-COM_CAN_TEST_U4282=off ./COM_and_RJ45_TEST --tui
-```
+不再需要单独的 `u4282=` 配置项：界面下拉框选 U4282 即使用 TCA9554
+后端，未识别主板时可用全局 `windows_profile=u4282` 指定。
 
 发布包会在 `u4282/linux/libSvApi.so` 或 `u4282/windows/SvApiLibx64.dll`
 保留厂商库，同时 AppImage 内也会内置对应 Linux 库。SD64122 与 U4282
