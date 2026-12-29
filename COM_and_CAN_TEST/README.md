@@ -44,9 +44,11 @@ Request 时会生成以下制品：
   `windeployqt` 生成的运行时、`COM_and_CAN_TEST.ini`、WinRing0 驱动和
   `can/windows` 厂商 DLL 目录。
 
-Linux 包还会附带 `u4282/linux/libSvApi.so`，Windows 包会附带
-`u4282/windows/SvApiLibx64.dll`、`SvIoCtrlx64.sys`，用于 U4282 机器的
-TCA9554 GPIO 和 SD64122 的 12V 电源控制。
+Linux 包会在 `u4282/linux/libSvApi.so` 和
+`sd64122/linux/libSvApi.so` 各放一份 Seavo 厂商库。Windows 包会在程序
+根目录、`u4282/windows` 和 `sd64122/windows` 放入
+`SvApiLibx64.dll`、`SvIoCtrlx64.sys`、`SvIoCtrl.sys`，分别供 U4282 的
+TCA9554 GPIO 和 SD64122 的 12V 电源控制使用。
 
 最低构建基线：
 

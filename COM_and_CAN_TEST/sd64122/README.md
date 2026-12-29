@@ -12,3 +12,8 @@ Windows 主板下拉框提供 `SD64122 (USB/RS232 12V)`。BIOS/SMBIOS 型号包�
 
 不再需要单独的 `sd64122=` 配置项：界面下拉框选 SD64122 即使用
 I/O `0xA06` 后端；未识别主板时可使用全局 `windows_profile=sd64122`。
+
+Linux 发布包的厂商库位于 `sd64122/linux/libSvApi.so`，同时 AppImage
+内部也内置同一份库。Windows 发布包的 `sd64122/windows` 包含
+`SvApiLibx64.dll`、`SvIoCtrlx64.sys` 和 `SvIoCtrl.sys`，程序根目录和
+`u4282/windows` 也保留一份兼容旧目录结构。

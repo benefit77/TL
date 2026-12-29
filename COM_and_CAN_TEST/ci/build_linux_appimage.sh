@@ -65,6 +65,7 @@ mkdir -p \
     "$APPDIR/usr/bin/zy" \
     "$APPDIR/usr/bin/libucan2" \
     "$APPDIR/usr/bin/u4282" \
+    "$APPDIR/usr/bin/sd64122" \
     "$APPDIR/usr/lib" \
     "$APPDIR/apprun-hooks" \
     "$APPDIR/usr/share/applications" \
@@ -139,6 +140,9 @@ copy_legacy_library_if_missing \
 copy_optional \
     "$PROJECT_DIR/../U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so" \
     "$APPDIR/usr/bin/u4282/libSvApi.so"
+copy_optional \
+    "$PROJECT_DIR/../U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so" \
+    "$APPDIR/usr/bin/sd64122/libSvApi.so"
 copy_optional "$PROJECT_DIR/sio_gpio.ko" \
     "$APPDIR/usr/bin/sio_gpio.ko"
 
@@ -181,9 +185,9 @@ appdir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 library_path="$appdir/usr/lib"
 if [ -n "${APPIMAGE:-}" ]; then
     appimage_dir="$(dirname "$APPIMAGE")"
-    library_path="$appimage_dir:$appimage_dir/cx:$appimage_dir/zy:$appimage_dir/libucan2:$appimage_dir/can/linux/cx:$appimage_dir/can/linux/zy:$appimage_dir/can/linux/tl:$appimage_dir/u4282:$appimage_dir/u4282/linux:$library_path"
+    library_path="$appimage_dir:$appimage_dir/cx:$appimage_dir/zy:$appimage_dir/libucan2:$appimage_dir/can/linux/cx:$appimage_dir/can/linux/zy:$appimage_dir/can/linux/tl:$appimage_dir/u4282:$appimage_dir/u4282/linux:$appimage_dir/sd64122:$appimage_dir/sd64122/linux:$library_path"
 fi
-library_path="$library_path:$appdir/usr/bin/cx:$appdir/usr/bin/zy:$appdir/usr/bin/libucan2:$appdir/usr/bin/u4282"
+library_path="$library_path:$appdir/usr/bin/cx:$appdir/usr/bin/zy:$appdir/usr/bin/libucan2:$appdir/usr/bin/u4282:$appdir/usr/bin/sd64122"
 export LD_LIBRARY_PATH="$library_path${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 EOF
 
