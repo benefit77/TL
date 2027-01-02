@@ -77,6 +77,11 @@ QString U4282GpioWdtBackend::watchdogStatusText() const
     return m_watchdogStatus;
 }
 
+QString U4282GpioWdtBackend::panelTitle() const
+{
+    return QStringLiteral("U4282 TCA9554 GPIO");
+}
+
 QString U4282GpioWdtBackend::gpioPinDisplayName(int pinIndex) const
 {
     if (pinIndex < 0 || pinIndex > 7) {

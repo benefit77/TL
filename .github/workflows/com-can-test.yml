@@ -86,7 +86,8 @@ jobs:
             "${PACKAGE_ROOT}/can/linux/zy" \
             "${PACKAGE_ROOT}/can/linux/tl" \
             "${PACKAGE_ROOT}/u4282/linux" \
-            "${PACKAGE_ROOT}/sd64122/linux"
+            "${PACKAGE_ROOT}/sd64122/linux" \
+            "${PACKAGE_ROOT}/xinchen"
 
           cp dist/centos7/COM_and_RJ45_TEST-linux-x86_64.AppImage "${PACKAGE_ROOT}/"
           cp COM_and_CAN_TEST/COM_and_CAN_TEST.ini "${PACKAGE_ROOT}/"
@@ -99,6 +100,10 @@ jobs:
             "${PACKAGE_ROOT}/u4282/linux/"
           cp U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so \
             "${PACKAGE_ROOT}/sd64122/linux/"
+          cp COM_and_CAN_TEST/gpiowdt/third_party/xinchen/README.md \
+            "${PACKAGE_ROOT}/xinchen/"
+          cp -a COM_and_CAN_TEST/gpiowdt/third_party/xinchen/linux-driver \
+            "${PACKAGE_ROOT}/xinchen/"
 
           stage_legacy_library() {
             local source="$1"
@@ -178,7 +183,8 @@ jobs:
             dist/windows/can/windows/zy \
             dist/windows/can/windows/tl \
             dist/windows/u4282/windows \
-            dist/windows/sd64122/windows
+            dist/windows/sd64122/windows \
+            dist/windows/xinchen/windows
           cp build/windows/COM_and_RJ45_TEST.exe dist/windows/
           cp COM_and_CAN_TEST/COM_and_CAN_TEST.ini dist/windows/
           cp COM_and_CAN_TEST/gpiowdt/third_party/winring0/WinRing0x64.sys dist/windows/
@@ -203,6 +209,23 @@ jobs:
             dist/windows/u4282/windows/
           cp -a COM_and_CAN_TEST/u4282/windows/. \
             dist/windows/sd64122/windows/
+          for xinchen_file in \
+            libIoPortx64.dll \
+            libIoPortx86.dll \
+            Wbhwdoct.dll \
+            Wbhwdoct64.dll \
+            WBHWDOCT.sys \
+            WBHWDOCT64.sys \
+            VC_redist.x64.exe; do
+            cp "COM_and_CAN_TEST/gpiowdt/third_party/xinchen/${xinchen_file}" \
+              dist/windows/
+            cp "COM_and_CAN_TEST/gpiowdt/third_party/xinchen/${xinchen_file}" \
+              dist/windows/xinchen/windows/
+          done
+          cp COM_and_CAN_TEST/gpiowdt/third_party/xinchen/README.md \
+            dist/windows/xinchen/README.md
+          cp COM_and_CAN_TEST/gpiowdt/third_party/xinchen/libIoPort.h \
+            dist/windows/xinchen/libIoPort.h
 
           for can_dir in cx zy tl; do
             if compgen -G "COM_and_CAN_TEST/can/windows/${can_dir}/*" >/dev/null; then

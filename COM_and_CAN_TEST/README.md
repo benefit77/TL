@@ -50,6 +50,10 @@ Linux 包会在 `u4282/linux/libSvApi.so` 和
 `SvApiLibx64.dll`、`SvIoCtrlx64.sys`、`SvIoCtrl.sys`，分别供 U4282 的
 TCA9554 GPIO 和 SD64122 的 12V 电源控制使用。
 
+Linux 包的 `xinchen/linux-driver` 包含芯辰 `/dev/xc_gpio` 驱动源码；Windows
+包在程序根目录和 `xinchen/windows` 包含芯辰 `libIoPort`、`Wbhwdoct`、
+`WBHWDOCT` 驱动以及 `VC_redist.x64.exe`。
+
 最低构建基线：
 
 ```text
@@ -239,14 +243,16 @@ sudo udevadm trigger
 Linux 下满足以下任一条件时显示：
 
 - 检测到 `/dev/hzx_gpio`。
+- 检测到芯辰驱动节点 `/dev/xc_gpio`，或 BIOS/DMI 型号匹配芯辰主板列表。
 - 在程序目录或系统模块目录找到 `sio_gpio.ko`。
 - BIOS/DMI 主板型号包含 `U4282`，此时自动使用 TCA9554 GPIO 后端。
+- BIOS/DMI 主板型号匹配 `SD64122`，此时使用双路 12V 电源后端。
 
 Windows 下会读取 BIOS/SMBIOS 主板型号，只对已支持的
 `(C19,C43,C58,C81)`、`C110`、`C365`、`TL670`、`C641` 主板显示；识别到
-`U4282` 时自动切换到 TCA9554 GPIO 后端。主板下拉框也会列出
-`U4282 (TCA9554 @ 0x40)` 和 `SD64122 (USB/RS232 12V)`，可以和其他主板
-配置直接手动切换。
+`U4282` 时自动切换到 TCA9554 GPIO 后端，识别到芯辰型号名时自动选择对应
+芯辰配置。主板下拉框会列出原有五组配置、`U4282`、`SD64122`，以及芯辰
+`PROJECT_IDENT` 中的全部 37 个 `[芯辰] ...` 型号，可直接手动切换。
 其他主板默认隐藏，不会初始化 WinRing0。
 
 不满足条件时，GUI 会隐藏右侧面板，TUI 会隐藏 GPIO 菜单。可以使用
@@ -265,7 +271,8 @@ Windows 下会读取 BIOS/SMBIOS 主板型号，只对已支持的
 mode=auto
 
 # Windows 型号识别兜底：
-# c19_c43_c58_c81 / c110 / c365 / tl670 / c641 / u4282 / sd64122 / auto
+# c19_c43_c58_c81 / c110 / c365 / tl670 / c641 / u4282 / sd64122
+# xinchen:ITX19D 等芯辰 37 个型号 / auto
 windows_profile=auto
 ```
 
@@ -273,7 +280,8 @@ windows_profile=auto
 优先级从高到低为：命令行参数、环境变量、配置文件、自动硬件检测。
 在 Windows 界面中直接选择主板型号即可切换对应后端，例如选择
 `U4282 (TCA9554 @ 0x40)` 使用 TCA9554，选择
-`SD64122 (USB/RS232 12V)` 使用 I/O `0xA06`。
+`SD64122 (USB/RS232 12V)` 使用 I/O `0xA06`，选择 `[芯辰] ...` 使用芯辰
+`libIoPort` SDK。
 
 支持该功能时，串口测试区域右侧会显示独立的“GPIO / 看门狗控制”面板，包含：
 
@@ -282,6 +290,9 @@ windows_profile=auto
 
 Linux 后端使用 `/dev/hzx_gpio` 和 `/dev/hzx_wdt`（或 `/dev/watchdog`）。
 如果系统中有匹配内核的 `sio_gpio.ko`，程序会尝试自动加载。
+芯辰 Linux 模式使用 `/dev/xc_gpio` 和 ioctl 类型 `'X'`，该示例驱动没有
+看门狗接口。Linux 发布包会在 `xinchen/linux-driver` 附带驱动源码，需要按
+目标内核和芯辰 FAE 提供的 `gpio_pin[8]` 参数重新编译 `sio_gpio.ko`。
 
 Windows 后端使用项目内的 `libsiogpio` 和 WinRing0。Windows 构建会通过
 `qmake` 自动把 `WinRing0x64.sys`、`WinRing0x86.sys` 复制到可执行文件目录；
@@ -303,6 +314,15 @@ SD64122 后端复用同一个 Seavo `SvApiLib` 访问 I/O 端口 `0xA06`：
 - 操作时保留寄存器其他位，写入后会回读校验。
 - Linux 需要 root/sudo，Windows 需要管理员权限并安装随包附带的
   `SvIoCtrlx64.sys` 驱动。
+
+芯辰 Windows 后端通过 `libIoPortx64.dll` 按 `PROJECT_IDENT` 初始化主板：
+
+- DO1..DO4 映射为 JGPIO3/5/7/9，DI1..DI4 映射为 JGPIO4/6/8/10。
+- 看门狗使用 `OpenWatchdogTimer`、`ModWatchdogTimer`、
+  `WatchdogTimerKeepAlive`、`CloseWatchdogTimer`。
+- Windows 包在根目录及 `xinchen/windows` 附带 `libIoPort`、`Wbhwdoct`、
+  `WBHWDOCT` 驱动和 `VC_redist.x64.exe`。
+- 芯辰和 WinRing0 不会同时初始化；切换主板型号时会先关闭旧后端。
 
 详细说明见 [gpiowdt/README.md](gpiowdt/README.md)。
 U4282 接入与配置说明见 [u4282/README.md](u4282/README.md)。

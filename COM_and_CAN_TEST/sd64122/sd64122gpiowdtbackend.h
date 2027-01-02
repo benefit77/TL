@@ -21,6 +21,7 @@ public:
     bool supportsPowerControl() const override;
     QString gpioStatusText() const override;
     QString watchdogStatusText() const override;
+    QString panelTitle() const override;
 
     bool setGpioLevel(int pinIndex, bool high) override;
     int getGpioLevel(int pinIndex) override;

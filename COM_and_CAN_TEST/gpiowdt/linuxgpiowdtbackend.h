@@ -14,8 +14,11 @@ public:
 
     bool isGpioReady() const override;
     bool isWatchdogReady() const override;
+    bool supportsWatchdog() const override;
     QString gpioStatusText() const override;
     QString watchdogStatusText() const override;
+    QString panelTitle() const override;
+    QString gpioPinDisplayName(int pinIndex) const override;
 
     bool setGpioLevel(int pinIndex, bool high) override;
     int getGpioLevel(int pinIndex) override;
@@ -37,6 +40,9 @@ private:
     bool openWatchdogDevice();
     void closeGpioDevice();
     void closeWatchdogDevice();
+    bool isXinchenProfile() const;
+    const char *gpioDevicePath() const;
+    unsigned long gpioIoctl(unsigned long direction, int command) const;
     bool loadDriverModule(QString *errorMessage);
     void unloadDriverModuleIfLoadedByUs();
     QString findModulePath() const;
@@ -44,6 +50,7 @@ private:
 
     int gpioFd;
     int watchdogFd;
+    int activeProfile;
     bool moduleLoadedByUs;
     bool watchdogStarted;
     int currentTimeout;

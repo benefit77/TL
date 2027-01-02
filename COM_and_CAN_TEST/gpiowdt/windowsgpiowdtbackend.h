@@ -3,6 +3,8 @@
 
 #include "gpiowdtbackend.h"
 
+struct XinchenRuntime;
+
 class WindowsGpioWdtBackend : public GpioWdtBackend
 {
 public:
@@ -16,6 +18,8 @@ public:
     bool isWatchdogReady() const override;
     QString gpioStatusText() const override;
     QString watchdogStatusText() const override;
+    QString gpioPinDisplayName(int pinIndex) const override;
+    QString panelTitle() const override;
 
     bool setGpioLevel(int pinIndex, bool high) override;
     int getGpioLevel(int pinIndex) override;
@@ -34,10 +38,19 @@ public:
 
 private:
     bool isC641Profile() const;
+    bool isXinchenProfile() const;
+    bool initializeWinRing0(QString *errorMessage);
+    bool initializeXinchen(QString *errorMessage);
     bool setC641GpioLevel(int pinIndex, bool high);
     int getC641GpioLevel(int pinIndex);
     void setC641Watchdog(int seconds, bool enabled);
+    bool setXinchenGpioLevel(int pinIndex, bool high);
+    int getXinchenGpioLevel(int pinIndex);
+    bool startXinchenWatchdog();
+    bool stopXinchenWatchdog();
+    bool feedXinchenWatchdog();
     void closeDevices();
+    void closeXinchen();
 
     int activeProfile;
     bool winRing0Ready;
@@ -46,6 +59,7 @@ private:
     int currentTimeout;
     QString gpioStatus;
     QString watchdogStatus;
+    std::unique_ptr<XinchenRuntime> xinchen;
 };
 
 #endif // WINDOWSGPIOWDTBACKEND_H

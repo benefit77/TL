@@ -1172,6 +1172,49 @@ private:
         m_gpio->initialize(&errorMessage);
     }
 
+    void selectGpioBackendProfile()
+    {
+        const QStringList profiles = availableGpioBoardProfiles();
+        if (profiles.size() <= 1) {
+            printLine(QStringLiteral("当前平台没有多个主板/后端可选。"));
+            return;
+        }
+
+        printLine();
+        printLine(QStringLiteral("主板 / GPIO 后端"));
+        printSeparator();
+        for (int i = 0; i < profiles.size(); ++i) {
+            printLine(QStringLiteral("[%1] %2").arg(i + 1).arg(profiles.at(i)));
+        }
+        printLine(QStringLiteral("[0] 返回"));
+        const QString choice = readLine(QStringLiteral("请选择主板/后端: "));
+        if (choice == QStringLiteral("0")) {
+            return;
+        }
+
+        bool ok = false;
+        const int index = choice.toInt(&ok) - 1;
+        if (!ok || index < 0 || index >= profiles.size()) {
+            printLine(QStringLiteral("主板/后端编号无效。"));
+            return;
+        }
+
+        std::unique_ptr<GpioWdtBackend> selected =
+                createGpioWdtBackendForProfile(index);
+        if (!selected) {
+            printLine(QStringLiteral("[ERR] 创建所选 GPIO 后端失败"));
+            return;
+        }
+
+        if (m_gpio) {
+            m_gpio->shutdown();
+        }
+        m_gpio = std::move(selected);
+        QString errorMessage;
+        m_gpio->initialize(&errorMessage);
+        printLine(QStringLiteral("[OK] 已选择 %1").arg(profiles.at(index)));
+    }
+
     QString gpioInputStatusText() const
     {
         const auto pinText = [this](int pin) {
@@ -1223,13 +1266,7 @@ private:
 
         while (true) {
             printLine();
-            if (!m_gpio->supportsGpio() && m_gpio->supportsPowerControl()) {
-                printLine(QStringLiteral("SD64122 12V 电源控制"));
-            } else {
-                printLine(m_gpio->supportsWatchdog()
-                          ? QStringLiteral("GPIO 与看门狗")
-                          : QStringLiteral("U4282 TCA9554 GPIO"));
-            }
+            printLine(m_gpio->panelTitle());
             printSeparator();
 
             const bool hasGpio = m_gpio->supportsGpio();
@@ -1248,11 +1285,20 @@ private:
                               .arg(i + 1)
                               .arg(m_gpio->powerControlName(i), powerStateText(i)));
                 }
-                printLine(QStringLiteral("[0] 返回"));
+                const bool canSelectProfile =
+                        availableGpioBoardProfiles().size() > 1;
+                printLine(canSelectProfile
+                          ? QStringLiteral("[B] 切换主板/后端  [0] 返回")
+                          : QStringLiteral("[0] 返回"));
                 const QString choice = readLine(
                             QStringLiteral("选择要控制的 12V 电源通道: "));
                 if (choice == QStringLiteral("0")) {
                     return;
+                }
+                if (choice.compare(QStringLiteral("B"), Qt::CaseInsensitive) == 0
+                        && canSelectProfile) {
+                    selectGpioBackendProfile();
+                    continue;
                 }
                 bool ok = false;
                 const int index = choice.toInt(&ok) - 1;
@@ -1270,10 +1316,16 @@ private:
             if (m_gpio->isWatchdogReady()) {
                 printLine(m_gpio->watchdogStatusText());
             }
+            const bool canSelectProfile =
+                    availableGpioBoardProfiles().size() > 1;
             if (m_gpio->supportsWatchdog()) {
-                printLine(QStringLiteral("[1] 设置输出  [2] 看门狗控制  [0] 返回"));
+                printLine(canSelectProfile
+                          ? QStringLiteral("[1] 设置输出  [2] 看门狗控制  [B] 切换主板/后端  [0] 返回")
+                          : QStringLiteral("[1] 设置输出  [2] 看门狗控制  [0] 返回"));
             } else {
-                printLine(QStringLiteral("[1] 设置输出  [0] 返回"));
+                printLine(canSelectProfile
+                          ? QStringLiteral("[1] 设置输出  [B] 切换主板/后端  [0] 返回")
+                          : QStringLiteral("[1] 设置输出  [0] 返回"));
             }
             const int inputStatusLinesAbovePrompt =
                     m_gpio->isWatchdogReady() ? 5 : 4;
@@ -1284,6 +1336,11 @@ private:
 
             if (choice == QStringLiteral("0")) {
                 return;
+            }
+            if (choice.compare(QStringLiteral("B"), Qt::CaseInsensitive) == 0
+                    && canSelectProfile) {
+                selectGpioBackendProfile();
+                continue;
             }
             if (choice == QStringLiteral("1")) {
                 setGpioOutput();

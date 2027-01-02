@@ -1,4 +1,5 @@
 #include "gpiowdtconfig.h"
+#include "xinchenprofiles.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -56,6 +57,12 @@ int parseBoardProfile(const QString &value)
     if (token == QStringLiteral("6")
             || token.contains(QStringLiteral("sd64122"))) {
         return 6;
+    }
+    for (int projectId = 0; projectId < xinchenProfileCount(); ++projectId) {
+        const QString boardName = xinchenBoardName(projectId).toLower();
+        if (!boardName.isEmpty() && token.contains(boardName)) {
+            return 7 + projectId;
+        }
     }
     return -1;
 }

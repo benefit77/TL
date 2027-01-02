@@ -21,6 +21,7 @@ SOURCES += \
     gpiowdt/gpiowdtconfig.cpp \
     gpiowdt/gpiowdtmachine.cpp \
     gpiowdt/gpiowdtwindow.cpp \
+    gpiowdt/xinchenprofiles.cpp \
     libucan2/LibUcan2Loader.cpp \
     sd64122/sd64122detector.cpp \
     sd64122/sd64122gpiowdtbackend.cpp \
@@ -35,6 +36,7 @@ HEADERS += \
     gpiowdt/gpiowdtconfig.h \
     gpiowdt/gpiowdtmachine.h \
     gpiowdt/gpiowdtwindow.h \
+    gpiowdt/xinchenprofiles.h \
     terminalapp.h \
     sd64122/sd64122detector.h \
     sd64122/sd64122gpiowdtbackend.h \
@@ -91,12 +93,19 @@ win32 {
 
     LIBS += -ladvapi32
 
-    WINRING0_DRIVERS = \
+    WINDOWS_RUNTIME_FILES = \
         $$PWD/gpiowdt/third_party/winring0/WinRing0x64.sys \
-        $$PWD/gpiowdt/third_party/winring0/WinRing0x86.sys
+        $$PWD/gpiowdt/third_party/winring0/WinRing0x86.sys \
+        $$PWD/gpiowdt/third_party/xinchen/libIoPortx64.dll \
+        $$PWD/gpiowdt/third_party/xinchen/libIoPortx86.dll \
+        $$PWD/gpiowdt/third_party/xinchen/Wbhwdoct.dll \
+        $$PWD/gpiowdt/third_party/xinchen/Wbhwdoct64.dll \
+        $$PWD/gpiowdt/third_party/xinchen/WBHWDOCT.sys \
+        $$PWD/gpiowdt/third_party/xinchen/WBHWDOCT64.sys \
+        $$PWD/gpiowdt/third_party/xinchen/VC_redist.x64.exe
 
-    for(driver, WINRING0_DRIVERS) {
-        QMAKE_POST_LINK += $$QMAKE_COPY_FILE $$shell_quote($$driver) $$shell_quote($$OUT_PWD) $$escape_expand(\\n\\t)
+    for(runtimeFile, WINDOWS_RUNTIME_FILES) {
+        QMAKE_POST_LINK += $$QMAKE_COPY_FILE $$shell_quote($$runtimeFile) $$shell_quote($$OUT_PWD) $$escape_expand(\\n\\t)
     }
 }
 

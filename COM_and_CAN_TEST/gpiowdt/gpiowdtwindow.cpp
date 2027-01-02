@@ -267,13 +267,7 @@ void GpioWdtWindow::applyBoardProfileSelection(int profileIndex)
 
 void GpioWdtWindow::refreshBackendUi()
 {
-    if (!backend->supportsGpio() && backend->supportsPowerControl()) {
-        setWindowTitle(QStringLiteral("SD64122 12V 电源控制"));
-    } else {
-        setWindowTitle(backend->supportsWatchdog()
-                       ? QStringLiteral("GPIO 与看门狗控制")
-                       : QStringLiteral("U4282 GPIO 控制"));
-    }
+    setWindowTitle(backend->panelTitle());
 
     if (gpioGroup) {
         gpioGroup->setVisible(backend->supportsGpio());

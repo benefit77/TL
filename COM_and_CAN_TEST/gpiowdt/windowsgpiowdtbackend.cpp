@@ -1,14 +1,18 @@
 #include "windowsgpiowdtbackend.h"
 
+#include "../libpathhelper.h"
 #include "gpiowdtconfig.h"
 #include "libsiogpio.h"
 #include "winring0.h"
+#include "xinchenprofiles.h"
 #include "sd64122/sd64122detector.h"
 #include "sd64122/sd64122gpiowdtbackend.h"
 #include "u4282/u4282detector.h"
 #include "u4282/u4282gpiowdtbackend.h"
 
 #include <QByteArray>
+#include <QCoreApplication>
+#include <QLibrary>
 #include <QStringList>
 #include <windows.h>
 #include <vector>
@@ -21,6 +25,7 @@ const int kGpioDataPort = 0xA02;
 const unsigned char kC641GpioSelect = 0x03;
 const int kSioIndexPort = 0x2E;
 const int kSioDataPort = 0x2F;
+const int kGpioZipProfileCount = 5;
 
 struct BoardProfile
 {
@@ -41,10 +46,33 @@ const BoardProfile kBoardProfiles[] = {
     { "C641 (GPIO1)",      {  7,  3,  2,  6,  4,  0,  5,  1 }, true  }
 };
 
-const int kBoardProfileCount = int(sizeof(kBoardProfiles) / sizeof(kBoardProfiles[0]));
+static_assert(sizeof(kBoardProfiles) / sizeof(kBoardProfiles[0])
+              == kGpioZipProfileCount,
+              "gpio.zip profile table size changed");
 
 const unsigned char kC641InputBits[] = { 7, 2, 4, 5 };
 const unsigned char kC641OutputBits[] = { 3, 6, 0, 1 };
+const int kXinchenDirectionOutput = 0;
+const int kXinchenDirectionInput = 1;
+const int kXinchenTimerSeconds = 0;
+
+int windowsProfileCount()
+{
+    return kGpioZipProfileCount + xinchenProfileCount();
+}
+
+QString windowsProfileName(int internalProfile)
+{
+    if (internalProfile >= 0 && internalProfile < kGpioZipProfileCount) {
+        return QString::fromLatin1(kBoardProfiles[internalProfile].name);
+    }
+    if (internalProfile >= kGpioZipProfileCount
+            && internalProfile < windowsProfileCount()) {
+        return xinchenBoardProfileDisplayName(
+                    internalProfile - kGpioZipProfileCount);
+    }
+    return QString();
+}
 
 QString readBiosValue(const wchar_t *valueName)
 {
@@ -115,7 +143,15 @@ int detectedBoardProfile()
 {
     const int configuredProfile = gpioRuntimeConfig().forcedBoardProfile;
     if (configuredProfile >= 0) {
-        return configuredProfile;
+        if (configuredProfile < kGpioZipProfileCount) {
+            return configuredProfile;
+        }
+        if (configuredProfile >= kGpioZipProfileCount + 2
+                && configuredProfile < kGpioZipProfileCount + 2
+                   + xinchenProfileCount()) {
+            return configuredProfile - 2;
+        }
+        return -1;
     }
 
     const QString identity = normalizedBoardIdentity();
@@ -137,6 +173,11 @@ int detectedBoardProfile()
     if (identity.contains(QStringLiteral("C641"))) {
         return 4;
     }
+
+    const int xinchenProjectId = detectXinchenProjectId(identity);
+    if (xinchenProjectId >= 0) {
+        return kGpioZipProfileCount + xinchenProjectId;
+    }
     return -1;
 }
 
@@ -148,6 +189,15 @@ unsigned char c641InputBit(int pinIndex)
 unsigned char c641OutputBit(int pinIndex)
 {
     return kC641OutputBits[pinIndex / 2];
+}
+
+int xinchenGpioIndex(int pinIndex)
+{
+    /*
+     * gpiowdt alternates DI/DO. 芯辰 JGPIO numbers alternate IN/OUT as
+     * PIN4/PIN6/PIN8/PIN10 and PIN3/PIN5/PIN7/PIN9.
+     */
+    return (pinIndex & 1) == 0 ? pinIndex + 1 : pinIndex - 1;
 }
 
 unsigned char sioRead(unsigned char reg)
@@ -162,7 +212,89 @@ void sioWrite(unsigned char reg, unsigned char value)
     winring0_WriteToIoPortByte(kSioDataPort, value);
 }
 
+using XinchenInitFunction = int (*)(void **, int, unsigned char);
+using XinchenDeinitFunction = int (*)(void **);
+using XinchenDirectionFunction = int (*)(void **, int, int);
+using XinchenSetLevelFunction = int (*)(void **, int, unsigned char);
+using XinchenGetLevelFunction = int (*)(void **, int, unsigned char *);
+using XinchenOpenWatchdogFunction = int (*)(void **, unsigned char *);
+using XinchenModifyWatchdogFunction = int (*)(void **, int, unsigned char);
+using XinchenWatchdogKeepAliveFunction = int (*)(void **);
+using XinchenCloseWatchdogFunction = int (*)(void **);
+
+QString findXinchenLibrary()
+{
+#ifdef _WIN64
+    const QString libraryName = QStringLiteral("libIoPortx64.dll");
+#else
+    const QString libraryName = QStringLiteral("libIoPortx86.dll");
+#endif
+
+    QString path = findLibFile(libraryName, QStringLiteral("xinchen/windows"));
+    if (path.isEmpty()) {
+        path = findLibFile(libraryName, QStringLiteral("xinchen"));
+    }
+    if (path.isEmpty()) {
+        path = findLibFile(libraryName);
+    }
+    if (!path.isEmpty()) {
+        return path;
+    }
+
+    const QStringList relativeCandidates = QStringList()
+            << QStringLiteral("COM_and_CAN_TEST/gpiowdt/third_party/xinchen/")
+               + libraryName
+            << QStringLiteral("gpiowdt/third_party/xinchen/") + libraryName;
+    const QStringList roots = QStringList()
+            << QCoreApplication::applicationDirPath()
+            << QDir::currentPath();
+    for (const QString &root : roots) {
+        QDir current(root);
+        for (int depth = 0; depth < 6; ++depth) {
+            for (const QString &relative : relativeCandidates) {
+                const QString candidate = current.filePath(relative);
+                if (QFileInfo::exists(candidate)) {
+                    return QFileInfo(candidate).absoluteFilePath();
+                }
+            }
+            if (!current.cdUp()) {
+                break;
+            }
+        }
+    }
+    return QString();
+}
+
 } // namespace
+
+struct XinchenRuntime
+{
+    QLibrary library;
+    void *handle;
+    XinchenInitFunction init;
+    XinchenDeinitFunction deinit;
+    XinchenDirectionFunction setDirection;
+    XinchenSetLevelFunction setLevel;
+    XinchenGetLevelFunction getLevel;
+    XinchenOpenWatchdogFunction openWatchdog;
+    XinchenModifyWatchdogFunction modifyWatchdog;
+    XinchenWatchdogKeepAliveFunction keepAlive;
+    XinchenCloseWatchdogFunction closeWatchdog;
+
+    XinchenRuntime()
+        : handle(nullptr)
+        , init(nullptr)
+        , deinit(nullptr)
+        , setDirection(nullptr)
+        , setLevel(nullptr)
+        , getLevel(nullptr)
+        , openWatchdog(nullptr)
+        , modifyWatchdog(nullptr)
+        , keepAlive(nullptr)
+        , closeWatchdog(nullptr)
+    {
+    }
+};
 
 WindowsGpioWdtBackend::WindowsGpioWdtBackend()
     : activeProfile(0)
@@ -170,6 +302,7 @@ WindowsGpioWdtBackend::WindowsGpioWdtBackend()
     , libSioReady(false)
     , watchdogStarted(false)
     , currentTimeout(60)
+    , xinchen(new XinchenRuntime)
 {
 }
 
@@ -181,7 +314,14 @@ WindowsGpioWdtBackend::~WindowsGpioWdtBackend()
 bool WindowsGpioWdtBackend::initialize(QString *errorMessage)
 {
     closeDevices();
+    if (isXinchenProfile()) {
+        return initializeXinchen(errorMessage);
+    }
+    return initializeWinRing0(errorMessage);
+}
 
+bool WindowsGpioWdtBackend::initializeWinRing0(QString *errorMessage)
+{
     if (!winring0_Init()) {
         gpioStatus = QStringLiteral("WinRing0 初始化失败");
         watchdogStatus = gpioStatus;
@@ -207,7 +347,7 @@ bool WindowsGpioWdtBackend::initialize(QString *errorMessage)
         }
         libSioReady = true;
         gpioStatus = QStringLiteral("GPIO 已连接（%1 / %2）")
-                .arg(QString::fromLatin1(kBoardProfiles[activeProfile].name),
+                .arg(windowsProfileName(activeProfile),
                      QStringLiteral("WinRing0"));
         watchdogStatus = QStringLiteral("看门狗可用（libsiogpio）");
     } else {
@@ -223,6 +363,114 @@ bool WindowsGpioWdtBackend::initialize(QString *errorMessage)
     return true;
 }
 
+bool WindowsGpioWdtBackend::initializeXinchen(QString *errorMessage)
+{
+    closeXinchen();
+    xinchen.reset(new XinchenRuntime());
+
+    const QString libraryPath = findXinchenLibrary();
+    if (libraryPath.isEmpty()) {
+        gpioStatus = QStringLiteral(
+                    "芯辰 SDK 加载失败：找不到 libIoPort DLL");
+        watchdogStatus = gpioStatus;
+        if (errorMessage) {
+            *errorMessage = QStringLiteral(
+                        "找不到芯辰 libIoPortx64.dll/libIoPortx86.dll，"
+                        "请将 xinchen/windows 目录保持完整");
+        }
+        closeXinchen();
+        return false;
+    }
+
+    xinchen->library.setFileName(libraryPath);
+    if (!xinchen->library.load()) {
+        gpioStatus = QStringLiteral("芯辰 SDK 加载失败：%1")
+                .arg(xinchen->library.errorString());
+        watchdogStatus = gpioStatus;
+        if (errorMessage) {
+            *errorMessage = QStringLiteral("无法加载 %1: %2")
+                    .arg(xinchen->library.fileName(), xinchen->library.errorString());
+        }
+        closeXinchen();
+        return false;
+    }
+
+    xinchen->init = reinterpret_cast<XinchenInitFunction>(
+                xinchen->library.resolve("libIoPortInit"));
+    xinchen->deinit = reinterpret_cast<XinchenDeinitFunction>(
+                xinchen->library.resolve("libIoPortDeinit"));
+    xinchen->setDirection = reinterpret_cast<XinchenDirectionFunction>(
+                xinchen->library.resolve("SetGpioPinDerection"));
+    xinchen->setLevel = reinterpret_cast<XinchenSetLevelFunction>(
+                xinchen->library.resolve("SetGpioPinLevel"));
+    xinchen->getLevel = reinterpret_cast<XinchenGetLevelFunction>(
+                xinchen->library.resolve("GetGpioPinLevel"));
+    xinchen->openWatchdog = reinterpret_cast<XinchenOpenWatchdogFunction>(
+                xinchen->library.resolve("OpenWatchdogTimer"));
+    xinchen->modifyWatchdog = reinterpret_cast<XinchenModifyWatchdogFunction>(
+                xinchen->library.resolve("ModWatchdogTimer"));
+    xinchen->keepAlive = reinterpret_cast<XinchenWatchdogKeepAliveFunction>(
+                xinchen->library.resolve("WatchdogTimerKeepAlive"));
+    xinchen->closeWatchdog = reinterpret_cast<XinchenCloseWatchdogFunction>(
+                xinchen->library.resolve("CloseWatchdogTimer"));
+
+    if (!xinchen->init || !xinchen->deinit || !xinchen->setDirection
+            || !xinchen->setLevel || !xinchen->getLevel
+            || !xinchen->openWatchdog || !xinchen->modifyWatchdog
+            || !xinchen->keepAlive || !xinchen->closeWatchdog) {
+        gpioStatus = QStringLiteral("芯辰 SDK 接口不完整，请检查 DLL 版本");
+        watchdogStatus = gpioStatus;
+        if (errorMessage) {
+            *errorMessage = gpioStatus;
+        }
+        closeXinchen();
+        return false;
+    }
+
+    const int projectId = activeProfile - kGpioZipProfileCount;
+    const int initResult = xinchen->init(&xinchen->handle, projectId, 0);
+    if (initResult != 0 || xinchen->handle == nullptr) {
+        gpioStatus = QStringLiteral(
+                    "芯辰初始化失败（%1，ID=%2，返回码=%3）")
+                .arg(windowsProfileName(activeProfile))
+                .arg(projectId)
+                .arg(initResult);
+        watchdogStatus = gpioStatus;
+        if (errorMessage) {
+            *errorMessage = QStringLiteral("%1，错误码 %2")
+                    .arg(gpioStatus).arg(initResult);
+        }
+        closeXinchen();
+        return false;
+    }
+
+    for (int pinIndex = 0; pinIndex < kMaxGpio; ++pinIndex) {
+        const int direction = (pinIndex & 1) == 0
+                ? kXinchenDirectionInput
+                : kXinchenDirectionOutput;
+        const int result = xinchen->setDirection(
+                    &xinchen->handle, xinchenGpioIndex(pinIndex), direction);
+        if (result != 0) {
+            gpioStatus = QStringLiteral(
+                        "芯辰 GPIO%1 方向配置失败，返回码=%2")
+                    .arg(xinchenGpioIndex(pinIndex) + 3)
+                    .arg(result);
+            watchdogStatus = gpioStatus;
+            if (errorMessage) {
+                *errorMessage = QStringLiteral("JGPIO %1 方向配置错误码 %2")
+                        .arg(xinchenGpioIndex(pinIndex) + 3).arg(result);
+            }
+            closeXinchen();
+            return false;
+        }
+    }
+
+    gpioStatus = QStringLiteral("GPIO 已连接（%1 / 芯辰 SDK）")
+            .arg(windowsProfileName(activeProfile));
+    watchdogStatus = QStringLiteral("看门狗可用（芯辰 SDK）");
+    return true;
+}
+
 void WindowsGpioWdtBackend::shutdown()
 {
     if (watchdogStarted) {
@@ -233,6 +481,10 @@ void WindowsGpioWdtBackend::shutdown()
 
 bool WindowsGpioWdtBackend::isGpioReady() const
 {
+    if (isXinchenProfile()) {
+        return xinchen && xinchen->handle != nullptr
+                && xinchen->library.isLoaded();
+    }
     return winRing0Ready && (isC641Profile() || libSioReady);
 }
 
@@ -251,6 +503,22 @@ QString WindowsGpioWdtBackend::watchdogStatusText() const
     return watchdogStatus;
 }
 
+QString WindowsGpioWdtBackend::panelTitle() const
+{
+    return isXinchenProfile()
+            ? QStringLiteral("芯辰 GPIO 与看门狗")
+            : QStringLiteral("GPIO 与看门狗");
+}
+
+QString WindowsGpioWdtBackend::gpioPinDisplayName(int pinIndex) const
+{
+    if (isXinchenProfile() && pinIndex >= 0 && pinIndex < kMaxGpio) {
+        return QStringLiteral("JGPIO%1")
+                .arg(xinchenGpioIndex(pinIndex) + 3);
+    }
+    return QStringLiteral("GPIO%1").arg(pinIndex + 1);
+}
+
 bool WindowsGpioWdtBackend::setGpioLevel(int pinIndex, bool high)
 {
     if (!isGpioReady() || pinIndex < 0 || pinIndex >= kMaxGpio) {
@@ -260,6 +528,9 @@ bool WindowsGpioWdtBackend::setGpioLevel(int pinIndex, bool high)
         return false;
     }
 
+    if (isXinchenProfile()) {
+        return setXinchenGpioLevel(pinIndex, high);
+    }
     if (isC641Profile()) {
         return setC641GpioLevel(pinIndex, high);
     }
@@ -275,6 +546,9 @@ int WindowsGpioWdtBackend::getGpioLevel(int pinIndex)
         return -1;
     }
 
+    if (isXinchenProfile()) {
+        return getXinchenGpioLevel(pinIndex);
+    }
     if (isC641Profile()) {
         return getC641GpioLevel(pinIndex);
     }
@@ -289,8 +563,22 @@ bool WindowsGpioWdtBackend::setWatchdogTimeout(int seconds)
         return false;
     }
 
+    const int previousTimeout = currentTimeout;
     currentTimeout = seconds;
-    if (isC641Profile() && watchdogStarted) {
+    if (isXinchenProfile()) {
+        if (watchdogStarted) {
+            const int result = xinchen->modifyWatchdog(
+                        &xinchen->handle,
+                        kXinchenTimerSeconds,
+                        static_cast<unsigned char>(seconds));
+            if (result != 0) {
+                currentTimeout = previousTimeout;
+                watchdogStatus = QStringLiteral("芯辰看门狗超时修改失败，错误码 %1")
+                        .arg(result);
+                return false;
+            }
+        }
+    } else if (isC641Profile() && watchdogStarted) {
         setC641Watchdog(currentTimeout, true);
     } else if (!isC641Profile()) {
         libsiogpio_Watchdog_SetTimeout(static_cast<uint8_t>(seconds));
@@ -312,7 +600,11 @@ bool WindowsGpioWdtBackend::startWatchdog()
         return false;
     }
 
-    if (isC641Profile()) {
+    if (isXinchenProfile()) {
+        if (!startXinchenWatchdog()) {
+            return false;
+        }
+    } else if (isC641Profile()) {
         setC641Watchdog(currentTimeout, true);
     } else {
         libsiogpio_Watchdog_SetTimeout(static_cast<uint8_t>(currentTimeout));
@@ -329,7 +621,11 @@ bool WindowsGpioWdtBackend::stopWatchdog()
         return false;
     }
 
-    if (isC641Profile()) {
+    if (isXinchenProfile()) {
+        if (!stopXinchenWatchdog()) {
+            return false;
+        }
+    } else if (isC641Profile()) {
         setC641Watchdog(currentTimeout, false);
     } else {
         libsiogpio_Watchdog_StopTimer();
@@ -345,7 +641,11 @@ bool WindowsGpioWdtBackend::feedWatchdog()
         return false;
     }
 
-    if (isC641Profile()) {
+    if (isXinchenProfile()) {
+        if (!feedXinchenWatchdog()) {
+            return false;
+        }
+    } else if (isC641Profile()) {
         setC641Watchdog(currentTimeout, true);
     } else {
         libsiogpio_Watchdog_RefreshTimer();
@@ -362,8 +662,8 @@ int WindowsGpioWdtBackend::maxWatchdogTimeout() const
 QStringList WindowsGpioWdtBackend::boardProfiles() const
 {
     QStringList result;
-    for (int i = 0; i < kBoardProfileCount; ++i) {
-        result << QString::fromLatin1(kBoardProfiles[i].name);
+    for (int i = 0; i < windowsProfileCount(); ++i) {
+        result << windowsProfileName(i);
     }
     return result;
 }
@@ -371,22 +671,19 @@ QStringList WindowsGpioWdtBackend::boardProfiles() const
 int WindowsGpioWdtBackend::defaultBoardProfile() const
 {
     const int profile = detectedBoardProfile();
-    return profile >= 0 && profile < kBoardProfileCount ? profile : 0;
+    return profile >= 0 && profile < windowsProfileCount() ? profile : 0;
 }
 
 bool WindowsGpioWdtBackend::setBoardProfile(int profileIndex)
 {
-    if (profileIndex < 0 || profileIndex >= kBoardProfileCount) {
+    if (profileIndex < 0 || profileIndex >= windowsProfileCount()) {
         return false;
     }
 
-    const bool wasReady = winRing0Ready;
     if (profileIndex == activeProfile) {
         return true;
     }
-    if (wasReady) {
-        shutdown();
-    }
+    shutdown();
 
     activeProfile = profileIndex;
     return true;
@@ -400,8 +697,98 @@ int WindowsGpioWdtBackend::boardProfile() const
 bool WindowsGpioWdtBackend::isC641Profile() const
 {
     return activeProfile >= 0
-            && activeProfile < kBoardProfileCount
+            && activeProfile < kGpioZipProfileCount
             && kBoardProfiles[activeProfile].customC641;
+}
+
+bool WindowsGpioWdtBackend::isXinchenProfile() const
+{
+    return activeProfile >= kGpioZipProfileCount
+            && activeProfile < windowsProfileCount();
+}
+
+bool WindowsGpioWdtBackend::setXinchenGpioLevel(int pinIndex, bool high)
+{
+    if (!xinchen || !xinchen->setLevel) {
+        return false;
+    }
+    return xinchen->setLevel(
+                &xinchen->handle,
+                xinchenGpioIndex(pinIndex),
+                high ? 1 : 0) == 0;
+}
+
+int WindowsGpioWdtBackend::getXinchenGpioLevel(int pinIndex)
+{
+    if (!xinchen || !xinchen->getLevel) {
+        return -1;
+    }
+
+    unsigned char value = 0;
+    if (xinchen->getLevel(
+                &xinchen->handle,
+                xinchenGpioIndex(pinIndex),
+                &value) != 0) {
+        return -1;
+    }
+    return value ? 1 : 0;
+}
+
+bool WindowsGpioWdtBackend::startXinchenWatchdog()
+{
+    if (!xinchen || !xinchen->openWatchdog || !xinchen->modifyWatchdog
+            || !xinchen->closeWatchdog) {
+        return false;
+    }
+
+    unsigned char counter = static_cast<unsigned char>(currentTimeout);
+    int result = xinchen->openWatchdog(&xinchen->handle, &counter);
+    if (result != 0) {
+        watchdogStatus = QStringLiteral("芯辰看门狗启动失败，错误码 %1").arg(result);
+        return false;
+    }
+    if (counter > 0) {
+        currentTimeout = counter;
+    }
+
+    result = xinchen->modifyWatchdog(
+                &xinchen->handle,
+                kXinchenTimerSeconds,
+                static_cast<unsigned char>(currentTimeout));
+    if (result != 0) {
+        xinchen->closeWatchdog(&xinchen->handle);
+        watchdogStatus = QStringLiteral("芯辰看门狗模式设置失败，错误码 %1").arg(result);
+        return false;
+    }
+    return true;
+}
+
+bool WindowsGpioWdtBackend::stopXinchenWatchdog()
+{
+    if (!xinchen || !xinchen->closeWatchdog) {
+        return isWatchdogReady();
+    }
+
+    const int result = xinchen->closeWatchdog(&xinchen->handle);
+    if (result != 0) {
+        watchdogStatus = QStringLiteral("芯辰看门狗停止失败，错误码 %1").arg(result);
+        return false;
+    }
+    return true;
+}
+
+bool WindowsGpioWdtBackend::feedXinchenWatchdog()
+{
+    if (!xinchen || !xinchen->keepAlive) {
+        return false;
+    }
+
+    const int result = xinchen->keepAlive(&xinchen->handle);
+    if (result != 0) {
+        watchdogStatus = QStringLiteral("芯辰看门狗喂狗失败，错误码 %1").arg(result);
+        return false;
+    }
+    return true;
 }
 
 bool WindowsGpioWdtBackend::setC641GpioLevel(int pinIndex, bool high)
@@ -452,6 +839,8 @@ void WindowsGpioWdtBackend::setC641Watchdog(int seconds, bool enabled)
 
 void WindowsGpioWdtBackend::closeDevices()
 {
+    closeXinchen();
+
     if (libSioReady) {
         libsiogpio_Deinit();
         libSioReady = false;
@@ -463,6 +852,21 @@ void WindowsGpioWdtBackend::closeDevices()
     watchdogStarted = false;
 }
 
+void WindowsGpioWdtBackend::closeXinchen()
+{
+    if (!xinchen) {
+        return;
+    }
+    if (xinchen->handle && xinchen->deinit) {
+        xinchen->deinit(&xinchen->handle);
+        xinchen->handle = nullptr;
+    }
+    if (xinchen->library.isLoaded()) {
+        xinchen->library.unload();
+    }
+    xinchen.reset();
+}
+
 std::unique_ptr<GpioWdtBackend> createGpioWdtBackend()
 {
     return createGpioWdtBackendForProfile(defaultGpioBoardProfileIndex());
@@ -471,41 +875,57 @@ std::unique_ptr<GpioWdtBackend> createGpioWdtBackend()
 QStringList availableGpioBoardProfiles()
 {
     QStringList result;
-    for (int i = 0; i < kBoardProfileCount; ++i) {
+    for (int i = 0; i < kGpioZipProfileCount; ++i) {
         result << QString::fromLatin1(kBoardProfiles[i].name);
     }
     result << u4282GpioBoardProfileName();
     result << sd64122BoardProfileName();
+    for (int projectId = 0; projectId < xinchenProfileCount(); ++projectId) {
+        result << xinchenBoardProfileDisplayName(projectId);
+    }
     return result;
 }
 
 int defaultGpioBoardProfileIndex()
 {
     if (isU4282GpioMachine()) {
-        return kBoardProfileCount;
+        return kGpioZipProfileCount;
     }
     if (isSd64122Machine()) {
-        return kBoardProfileCount + 1;
+        return kGpioZipProfileCount + 1;
     }
 
     const int profile = detectedBoardProfile();
-    return profile >= 0 && profile < kBoardProfileCount ? profile : 0;
+    if (profile >= kGpioZipProfileCount && profile < windowsProfileCount()) {
+        return kGpioZipProfileCount + 2
+                + (profile - kGpioZipProfileCount);
+    }
+    return profile >= 0 && profile < kGpioZipProfileCount ? profile : 0;
 }
 
 std::unique_ptr<GpioWdtBackend> createGpioWdtBackendForProfile(int profileIndex)
 {
-    if (profileIndex == kBoardProfileCount) {
+    if (profileIndex == kGpioZipProfileCount) {
         return createU4282GpioWdtBackend();
     }
-    if (profileIndex == kBoardProfileCount + 1) {
+    if (profileIndex == kGpioZipProfileCount + 1) {
         return createSd64122GpioWdtBackend();
     }
-    if (profileIndex < 0 || profileIndex >= kBoardProfileCount) {
+
+    int internalProfile = -1;
+    if (profileIndex >= 0 && profileIndex < kGpioZipProfileCount) {
+        internalProfile = profileIndex;
+    } else if (profileIndex >= kGpioZipProfileCount + 2
+               && profileIndex < kGpioZipProfileCount + 2
+                  + xinchenProfileCount()) {
+        internalProfile = profileIndex - 2;
+    }
+    if (internalProfile < 0) {
         return std::unique_ptr<GpioWdtBackend>();
     }
 
     WindowsGpioWdtBackend *backend = new WindowsGpioWdtBackend();
-    if (!backend->setBoardProfile(profileIndex)) {
+    if (!backend->setBoardProfile(internalProfile)) {
         delete backend;
         return std::unique_ptr<GpioWdtBackend>();
     }
@@ -520,5 +940,5 @@ bool isGpioWdtHardwareAvailable()
     // Windows 版按主板型号白名单决定是否显示 GPIO 功能。未识别的主板
     // 默认隐藏，避免无关主板或没有对应 GPIO 接口的机器加载 WinRing0。
     const int profile = detectedBoardProfile();
-    return profile >= 0 && profile < kBoardProfileCount;
+    return profile >= 0 && profile < windowsProfileCount();
 }

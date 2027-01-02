@@ -117,5 +117,15 @@ QString machineIdentity()
 
 QString normalizedGpioMachineIdentity()
 {
-    return normalizedIdentityText(machineIdentity());
+    const QStringList fields = machineIdentity().split(
+                QLatin1Char('|'), QString::KeepEmptyParts);
+    QString result;
+    for (const QString &field : fields) {
+        const QString normalized = normalizedIdentityText(field);
+        if (!normalized.isEmpty()) {
+            result.append(normalized);
+            result.append(QLatin1Char('|'));
+        }
+    }
+    return result;
 }

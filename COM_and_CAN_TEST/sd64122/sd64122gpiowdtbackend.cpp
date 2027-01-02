@@ -327,6 +327,11 @@ QString Sd64122GpioWdtBackend::watchdogStatusText() const
     return m_watchdogStatus;
 }
 
+QString Sd64122GpioWdtBackend::panelTitle() const
+{
+    return QStringLiteral("SD64122 12V 电源控制");
+}
+
 bool Sd64122GpioWdtBackend::setGpioLevel(int, bool)
 {
     return false;

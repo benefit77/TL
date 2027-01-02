@@ -20,6 +20,10 @@ public:
     virtual bool supportsPowerControl() const { return false; }
     virtual QString gpioStatusText() const = 0;
     virtual QString watchdogStatusText() const = 0;
+    virtual QString panelTitle() const
+    {
+        return QStringLiteral("GPIO 与看门狗");
+    }
     virtual QString gpioPinDisplayName(int pinIndex) const
     {
         return QStringLiteral("GPIO%1").arg(pinIndex + 1);

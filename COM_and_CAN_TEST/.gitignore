@@ -12,12 +12,14 @@ AppDir/
 .appimage-build/
 .appimage-tools/
 *.exe
+!gpiowdt/third_party/xinchen/*.exe
 *.o
 *.a
 *.lib
 *.dll
 !can/windows/**/*.dll
 !u4282/windows/**/*.dll
+!gpiowdt/third_party/xinchen/**/*.dll
 *.so
 !can/linux/**/*.so
 !can/linux/**/*.so.*
@@ -30,6 +32,7 @@ Makefile.Release
 ui_mainwindow.h
 moc_*.cpp
 moc_predefs.h
+!gpiowdt/third_party/xinchen/linux-driver/Makefile
 
 # ---- Qt Creator 项目配置 (每台机器不同) ----
 *.pro.user
