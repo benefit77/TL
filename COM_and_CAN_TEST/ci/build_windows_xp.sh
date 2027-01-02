@@ -228,5 +228,5 @@ mkdir -p "${REPO_DIR}/dist"
 cd "$STAGE_ROOT"
 7z a -tzip "$ZIP_PATH" "$PACKAGE_NAME" >/dev/null
 7z l "$ZIP_PATH" | grep -q 'COM_and_RJ45_TEST_XP.exe'
-7z l "$ZIP_PATH" | grep -q 'platforms/qwindows.dll'
+7z l "$ZIP_PATH" | grep -Eq 'platforms[\\/]qwindows\.dll'
 echo "Windows XP 包构建完成：${ZIP_PATH}"
