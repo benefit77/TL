@@ -3,6 +3,16 @@ set -euo pipefail
 
 trap 'rc=$?; echo "::error title=ARM64 build failed::script line ${LINENO}, exit ${rc}: ${BASH_COMMAND}"; exit ${rc}' ERR
 
+report_log_errors()
+{
+    local log_file="$1"
+    tr -d '\r' < "$log_file" | tail -n 30 | while IFS= read -r line; do
+        local escaped="${line//%/%25}"
+        echo "::error title=ARM64 command output::${escaped}"
+    done
+    cat "$log_file" >&2
+}
+
 export DEBIAN_FRONTEND=noninteractive
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -32,9 +42,23 @@ mkdir -p "$BUILD_DIR"
 cd "$BUILD_DIR"
 
 echo "在 ARM64 Ubuntu 18.04 中编译，Qt $(qmake -query QT_VERSION)..."
-qmake "$PROJECT_DIR/COM_and_RJ45_TEST.pro" \
-    CONFIG+=release CONFIG-=debug CONFIG-=debug_and_release
-make -j"$(nproc)"
+QMAKE_LOG="/tmp/com-can-test-arm64-qmake.log"
+MAKE_LOG="/tmp/com-can-test-arm64-make.log"
+if ! qmake "$PROJECT_DIR/COM_and_RJ45_TEST.pro" \
+        CONFIG+=release CONFIG-=debug CONFIG-=debug_and_release \
+        >"$QMAKE_LOG" 2>&1; then
+    echo "qmake 失败：" >&2
+    report_log_errors "$QMAKE_LOG"
+    exit 1
+fi
+cat "$QMAKE_LOG"
+
+if ! make -j"$(nproc)" >"$MAKE_LOG" 2>&1; then
+    echo "make 失败：" >&2
+    report_log_errors "$MAKE_LOG"
+    exit 1
+fi
+cat "$MAKE_LOG"
 
 BINARY="$BUILD_DIR/COM_and_RJ45_TEST"
 test -x "$BINARY"

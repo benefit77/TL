@@ -45,21 +45,31 @@ test -f "$STRIP_PATH"
 rm -rf "$BUILD_ROOT"
 mkdir -p "$BUILD_ROOT"
 APP_PATH="${BUILD_ROOT}/COM_and_RJ45_TEST_XP.exe"
+COMPILE_LOG="${BUILD_ROOT}/gcc.log"
 
 echo "使用 MinGW 4.9.2 构建 Windows XP 串口版..."
-"$GCC_PATH" \
-    -std=gnu99 \
-    -O2 \
-    -Wall -Wextra \
-    -DWINVER=0x0501 \
-    -D_WIN32_WINNT=0x0501 \
-    -D__USE_MINGW_ANSI_STDIO=1 \
-    -mwindows \
-    -static \
-    "$PROJECT_DIR/windows_xp/main.c" \
-    -o "$APP_PATH" \
-    -ladvapi32 \
-    -lgdi32
+if ! "$GCC_PATH" \
+        -std=gnu99 \
+        -O2 \
+        -Wall -Wextra \
+        -DWINVER=0x0501 \
+        -D_WIN32_WINNT=0x0501 \
+        -D__USE_MINGW_ANSI_STDIO=1 \
+        -mwindows \
+        -static \
+        "$PROJECT_DIR/windows_xp/main.c" \
+        -o "$APP_PATH" \
+        -Wl,--major-subsystem-version=5,--minor-subsystem-version=1 \
+        -ladvapi32 \
+        -lgdi32 >"$COMPILE_LOG" 2>&1; then
+    tr -d '\r' < "$COMPILE_LOG" | tail -n 20 | while IFS= read -r line; do
+        escaped="${line//%/%25}"
+        echo "::error title=MinGW compiler::${escaped}"
+    done
+    cat "$COMPILE_LOG" >&2
+    exit 1
+fi
+cat "$COMPILE_LOG"
 
 "$STRIP_PATH" "$APP_PATH"
 test -f "$APP_PATH"

@@ -886,6 +886,7 @@ int WINAPI WinMain(HINSTANCE instance,
     MSG message;
     HWND window;
     ACCEL accelerators[1];
+    HACCEL accelerator_table = NULL;
 
     (void)previous_instance;
     (void)command_line;
@@ -926,12 +927,19 @@ int WINAPI WinMain(HINSTANCE instance,
     accelerators[0].fVirt = FVIRTKEY;
     accelerators[0].key = VK_RETURN;
     accelerators[0].cmd = IDC_TEST_SELECTED_BUTTON;
+    accelerator_table = CreateAcceleratorTableA(accelerators, 1);
 
     while (GetMessageA(&message, NULL, 0, 0) > 0) {
-        if (!TranslateAcceleratorA(window, accelerators, &message)) {
+        if (!accelerator_table
+                || !TranslateAcceleratorA(window,
+                                          accelerator_table,
+                                          &message)) {
             TranslateMessage(&message);
             DispatchMessageA(&message);
         }
+    }
+    if (accelerator_table) {
+        DestroyAcceleratorTable(accelerator_table);
     }
     return (int)message.wParam;
 }
