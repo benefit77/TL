@@ -25,14 +25,11 @@ SOURCES += \
     libucan2/LibUcan2Loader.cpp \
     seavo/seavogpiowdtbackend.cpp \
     sd64122/sd64122detector.cpp \
-    sd64122/sd64122gpiowdtbackend.cpp \
-    u4282/tca9554.cpp \
-    u4282/u4282detector.cpp \
-    u4282/u4282gpiowdtbackend.cpp
+    sd64122/sd64122gpiowdtbackend.cpp
 
 HEADERS += \
-    cx/ChuangXinCan.h \      # 创芯动态加载头文件（必须）
-    zy/ZhiYuanCan.h \        # 致远动态加载头文件（必须）
+    cx/ChuangXinCan.h \
+    zy/ZhiYuanCan.h \
     gpiowdt/gpiowdtbackend.h \
     gpiowdt/gpiowdtconfig.h \
     gpiowdt/gpiowdtmachine.h \
@@ -42,19 +39,10 @@ HEADERS += \
     seavo/seavogpiowdtbackend.h \
     sd64122/sd64122detector.h \
     sd64122/sd64122gpiowdtbackend.h \
-    u4282/tca9554.h \
-    u4282/u4282detector.h \
-    u4282/u4282gpiowdtbackend.h \
-    libucan2/api.h \         # 同星头文件
+    libucan2/api.h \
     libucan2/LibUcan2Loader.h \
     libpathhelper.h \
     mainwindow.h
-
-# 删除或注释掉以下重复/无用的：
-# cx/CanLoader.h \
-# cx/ControlCAN.h \          # 不再需要，结构体在 ChuangXinCan.h 里
-# cx/canthread.h \           # 不再需要
-# zy/ControlCAN.h            # 不再需要，结构体在 ZhiYuanCan.h 里
 
 FORMS += \
     mainwindow.ui
@@ -104,6 +92,9 @@ win32 {
     WINDOWS_RUNTIME_FILES = \
         $$PWD/gpiowdt/third_party/winring0/WinRing0x64.sys \
         $$PWD/gpiowdt/third_party/winring0/WinRing0x86.sys \
+        $$PWD/svapilib/windows/SvApiLibx64.dll \
+        $$PWD/svapilib/windows/SvIoCtrl.sys \
+        $$PWD/svapilib/windows/SvIoCtrlx64.sys \
         $$PWD/gpiowdt/third_party/xinchen/libIoPortx64.dll \
         $$PWD/gpiowdt/third_party/xinchen/libIoPortx86.dll \
         $$PWD/gpiowdt/third_party/xinchen/Wbhwdoct.dll \

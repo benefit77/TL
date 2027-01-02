@@ -97,3 +97,6 @@ in4=0xA06:3
 
 Linux 需要 root/sudo；Windows 需要管理员权限并安装随包附带的
 `SvIoCtrlx64.sys` 驱动。
+
+Linux 厂商库位于 `svapilib/linux/libSvApi.so`；Windows 厂商库位于
+`svapilib/windows/SvApiLibx64.dll`，程序根目录也会保留 DLL 和驱动副本。

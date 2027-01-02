@@ -5,13 +5,11 @@ on:
     branches: [ main, master ]
     paths:
       - 'COM_and_CAN_TEST/**'
-      - 'U4282/**'
       - '.github/workflows/com-can-test.yml'
   pull_request:
     branches: [ main, master ]
     paths:
       - 'COM_and_CAN_TEST/**'
-      - 'U4282/**'
       - '.github/workflows/com-can-test.yml'
   workflow_dispatch:
 
@@ -85,9 +83,9 @@ jobs:
             "${PACKAGE_ROOT}/can/linux/cx" \
             "${PACKAGE_ROOT}/can/linux/zy" \
             "${PACKAGE_ROOT}/can/linux/tl" \
-            "${PACKAGE_ROOT}/u4282/linux" \
-            "${PACKAGE_ROOT}/sd64122/linux" \
-            "${PACKAGE_ROOT}/seavo/linux" \
+            "${PACKAGE_ROOT}/svapilib/linux" \
+            "${PACKAGE_ROOT}/sd64122" \
+            "${PACKAGE_ROOT}/seavo" \
             "${PACKAGE_ROOT}/xinchen"
 
           cp dist/centos7/COM_and_RJ45_TEST-linux-x86_64.AppImage "${PACKAGE_ROOT}/"
@@ -98,15 +96,11 @@ jobs:
           cp COM_and_CAN_TEST/README.md "${PACKAGE_ROOT}/"
           cp COM_and_CAN_TEST/can/README.md "${PACKAGE_ROOT}/can/"
           cp -a COM_and_CAN_TEST/can/linux/. "${PACKAGE_ROOT}/can/linux/"
-          cp COM_and_CAN_TEST/u4282/README.md "${PACKAGE_ROOT}/u4282/"
           cp COM_and_CAN_TEST/sd64122/README.md "${PACKAGE_ROOT}/sd64122/"
-          cp U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so \
-            "${PACKAGE_ROOT}/u4282/linux/"
-          cp U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so \
-            "${PACKAGE_ROOT}/sd64122/linux/"
           cp COM_and_CAN_TEST/seavo/README.md "${PACKAGE_ROOT}/seavo/"
-          cp U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so \
-            "${PACKAGE_ROOT}/seavo/linux/"
+          cp COM_and_CAN_TEST/svapilib/README.md "${PACKAGE_ROOT}/svapilib/"
+          cp COM_and_CAN_TEST/svapilib/linux/libSvApi.so \
+            "${PACKAGE_ROOT}/svapilib/linux/"
           cp COM_and_CAN_TEST/gpiowdt/third_party/xinchen/README.md \
             "${PACKAGE_ROOT}/xinchen/"
           cp -a COM_and_CAN_TEST/gpiowdt/third_party/xinchen/linux-driver \
@@ -217,9 +211,9 @@ jobs:
             dist/windows/can/windows/cx \
             dist/windows/can/windows/zy \
             dist/windows/can/windows/tl \
-            dist/windows/u4282/windows \
-            dist/windows/sd64122/windows \
-            dist/windows/seavo/windows \
+            dist/windows/svapilib/windows \
+            dist/windows/sd64122 \
+            dist/windows/seavo \
             dist/windows/xinchen/windows
           cp build/windows/COM_and_RJ45_TEST.exe dist/windows/
           cp COM_and_CAN_TEST/COM_and_CAN_TEST.ini dist/windows/
@@ -239,18 +233,14 @@ jobs:
           cp COM_and_CAN_TEST/README.md dist/windows/README.md
           cp COM_and_CAN_TEST/can/README.md dist/windows/can/README.md
           cp COM_and_CAN_TEST/can/windows/README.md dist/windows/can/windows/README.md
-          cp COM_and_CAN_TEST/u4282/README.md dist/windows/u4282/README.md
           cp COM_and_CAN_TEST/sd64122/README.md dist/windows/sd64122/README.md
           cp COM_and_CAN_TEST/seavo/README.md dist/windows/seavo/README.md
-          cp COM_and_CAN_TEST/u4282/windows/SvApiLibx64.dll dist/windows/
-          cp COM_and_CAN_TEST/u4282/windows/SvIoCtrlx64.sys dist/windows/
-          cp COM_and_CAN_TEST/u4282/windows/SvIoCtrl.sys dist/windows/
-          cp -a COM_and_CAN_TEST/u4282/windows/. \
-            dist/windows/u4282/windows/
-          cp -a COM_and_CAN_TEST/u4282/windows/. \
-            dist/windows/sd64122/windows/
-          cp -a COM_and_CAN_TEST/u4282/windows/. \
-            dist/windows/seavo/windows/
+          cp COM_and_CAN_TEST/svapilib/README.md dist/windows/svapilib/README.md
+          cp COM_and_CAN_TEST/svapilib/windows/SvApiLibx64.dll dist/windows/
+          cp COM_and_CAN_TEST/svapilib/windows/SvIoCtrlx64.sys dist/windows/
+          cp COM_and_CAN_TEST/svapilib/windows/SvIoCtrl.sys dist/windows/
+          cp -a COM_and_CAN_TEST/svapilib/windows/. \
+            dist/windows/svapilib/windows/
           for xinchen_file in \
             libIoPortx64.dll \
             libIoPortx86.dll \

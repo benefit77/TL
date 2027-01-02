@@ -8,8 +8,6 @@
 #include "seavo/seavogpiowdtbackend.h"
 #include "sd64122/sd64122detector.h"
 #include "sd64122/sd64122gpiowdtbackend.h"
-#include "u4282/u4282detector.h"
-#include "u4282/u4282gpiowdtbackend.h"
 
 #include <QByteArray>
 #include <QCoreApplication>
@@ -921,7 +919,6 @@ QStringList availableGpioBoardProfiles()
 {
     QStringList result;
     result << yanyuGpioBoardProfileNames();
-    result << u4282GpioBoardProfileName();
     result << sd64122BoardProfileName();
     result << xinchenGpioBoardProfileNames();
     result << seavoGpioBoardProfileNames();
@@ -930,9 +927,6 @@ QStringList availableGpioBoardProfiles()
 
 int defaultGpioBoardProfileIndex()
 {
-    if (isU4282GpioMachine()) {
-        return u4282BoardProfileIndex();
-    }
     if (isSd64122Machine()) {
         return sd64122BoardProfileIndex();
     }
@@ -951,9 +945,6 @@ int defaultGpioBoardProfileIndex()
 
 std::unique_ptr<GpioWdtBackend> createGpioWdtBackendForProfile(int profileIndex)
 {
-    if (profileIndex == u4282BoardProfileIndex()) {
-        return createU4282GpioWdtBackend();
-    }
     if (profileIndex == sd64122BoardProfileIndex()) {
         return createSd64122GpioWdtBackend();
     }
@@ -986,8 +977,7 @@ std::unique_ptr<GpioWdtBackend> createGpioWdtBackendForProfile(int profileIndex)
 
 bool isGpioWdtHardwareAvailable()
 {
-    if (isU4282GpioMachine() || isSd64122Machine()
-            || isSeavoGpioSelected()) {
+    if (isSd64122Machine() || isSeavoGpioSelected()) {
         return true;
     }
     // Windows 版按主板型号白名单决定是否显示 GPIO 功能。未识别的主板

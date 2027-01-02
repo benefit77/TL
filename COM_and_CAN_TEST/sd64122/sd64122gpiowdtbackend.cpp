@@ -43,11 +43,12 @@ QStringList vendorLibraryFallbacks()
     QStringList candidates;
 #if defined(Q_OS_WIN)
     const QStringList relativePaths = QStringList()
-            << QStringLiteral("COM_and_CAN_TEST/u4282/windows/SvApiLibx64.dll")
-            << QStringLiteral("U4282/TCA9554_GPIO_GUI/win32/SvApiLibx64.dll");
+            << QStringLiteral("COM_and_CAN_TEST/svapilib/windows/SvApiLibx64.dll")
+            << QStringLiteral("svapilib/windows/SvApiLibx64.dll");
 #else
     const QStringList relativePaths = QStringList()
-            << QStringLiteral("U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so");
+            << QStringLiteral("COM_and_CAN_TEST/svapilib/linux/libSvApi.so")
+            << QStringLiteral("svapilib/linux/libSvApi.so");
 #endif
 
     const QStringList roots = QStringList()
@@ -74,20 +75,22 @@ QString findVendorLibrary()
             << QStringLiteral("SvApiLibx64.dll")
             << QStringLiteral("SvApiLib.dll");
     const QStringList subDirs = QStringList()
-            << QStringLiteral("u4282/windows")
-            << QStringLiteral("sd64122/windows")
             << QStringLiteral("svapilib/windows")
-            << QStringLiteral("u4282")
-            << QStringLiteral("sd64122");
+            << QStringLiteral("sd64122/windows")
+            << QStringLiteral("seavo/windows")
+            << QStringLiteral("svapilib")
+            << QStringLiteral("sd64122")
+            << QStringLiteral("seavo");
 #else
     const QStringList names = QStringList()
             << QStringLiteral("libSvApi.so");
     const QStringList subDirs = QStringList()
-            << QStringLiteral("u4282/linux")
-            << QStringLiteral("sd64122/linux")
             << QStringLiteral("svapilib/linux")
-            << QStringLiteral("u4282")
-            << QStringLiteral("sd64122");
+            << QStringLiteral("sd64122/linux")
+            << QStringLiteral("seavo/linux")
+            << QStringLiteral("svapilib")
+            << QStringLiteral("sd64122")
+            << QStringLiteral("seavo");
 #endif
 
     for (const QString &name : names) {
@@ -137,12 +140,12 @@ struct Sd64122VendorApi
 #if defined(Q_OS_WIN)
             if (errorMessage) {
                 *errorMessage = QStringLiteral(
-                            "找不到 SvApiLibx64.dll（需要放在 u4282/windows 或程序目录）");
+                            "找不到 SvApiLibx64.dll（需要放在 svapilib/windows 或程序目录）");
             }
 #else
             if (errorMessage) {
                 *errorMessage = QStringLiteral(
-                            "找不到 libSvApi.so（需要放在 u4282/linux 或程序目录）");
+                            "找不到 libSvApi.so（需要放在 svapilib/linux 或程序目录）");
             }
 #endif
             return false;

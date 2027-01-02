@@ -18,13 +18,15 @@ AppDir/
 *.lib
 *.dll
 !can/windows/**/*.dll
-!u4282/windows/**/*.dll
+!svapilib/windows/**/*.dll
 !gpiowdt/third_party/xinchen/**/*.dll
 *.so
 !can/linux/**/*.so
 !can/linux/**/*.so.*
 !can/arm64/**/*.so
 !can/arm64/**/*.so.*
+!svapilib/linux/**/*.so
+!svapilib/linux/**/*.so.*
 
 # ---- Qt 自动生成文件 (由 qmake/uic/moc 产生) ----
 Makefile

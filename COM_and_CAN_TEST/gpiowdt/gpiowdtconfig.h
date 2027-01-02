@@ -95,7 +95,6 @@ int xinchenCatalogProfileIndexForToken(const QString &normalizedToken);
 const YanyuGpioProfileList &yanyuGpioProfiles();
 QStringList yanyuGpioBoardProfileNames();
 int yanyuGpioProfileCount();
-int u4282BoardProfileIndex();
 int sd64122BoardProfileIndex();
 
 #endif // GPIOWDTCONFIG_H
