@@ -333,7 +333,7 @@ jobs:
       - name: Cache MinGW 4.9.2 toolchain
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/com-can-test-xp-toolchain
+          path: ${{ github.workspace }}/build/xp-toolchain
           key: qt-mingw492-xp-toolchain-v1
 
       - name: Build Windows XP serial package

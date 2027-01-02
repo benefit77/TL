@@ -6,35 +6,28 @@ PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 REPO_DIR="$(cd "$PROJECT_DIR/.." && pwd)"
 
 TOOLCHAIN_URL="https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/tools_mingw/qt.tools.win32_mingw492/4.9.2-1i686-4.9.2-release-posix-dwarf-rt_v3-rev1.7z"
-WORK_ROOT="${RUNNER_TEMP:-/tmp}/com-can-test-xp-toolchain"
+WORK_ROOT="${REPO_DIR}/build/xp-toolchain"
 TOOLCHAIN_ROOT="${WORK_ROOT}/mingw492"
 ARCHIVE_PATH="${WORK_ROOT}/mingw492.7z"
-BUILD_ROOT="${RUNNER_TEMP:-/tmp}/com-can-test-xp-build"
+BUILD_ROOT="${REPO_DIR}/build/xp-native"
 PACKAGE_NAME="COM_and_RJ45_TEST-windows-xp"
 PACKAGE_ROOT="${PACKAGE_NAME}"
 
-if command -v cygpath >/dev/null 2>&1; then
-    WORK_ROOT="$(cygpath -u "${RUNNER_TEMP:-/tmp}")/com-can-test-xp-toolchain"
-    TOOLCHAIN_ROOT="${WORK_ROOT}/mingw492"
-    ARCHIVE_PATH="${WORK_ROOT}/mingw492.7z"
-    BUILD_ROOT="$(cygpath -u "${RUNNER_TEMP:-/tmp}")/com-can-test-xp-build"
-fi
+trap 'rc=$?; echo "::error title=Windows XP build failed::script line ${LINENO}, exit ${rc}: ${BASH_COMMAND}"; exit ${rc}' ERR
 
 GCC_PATH="$(find "${TOOLCHAIN_ROOT}" -type f -name gcc.exe -print -quit 2>/dev/null || true)"
 if [[ -z "$GCC_PATH" ]]; then
     rm -rf "$TOOLCHAIN_ROOT"
-    mkdir -p "$TOOLCHAIN_ROOT"
+    mkdir -p "$TOOLCHAIN_ROOT" "$WORK_ROOT"
     echo "下载 Qt 官方 MinGW 4.9.2 32 位工具链..."
     curl --fail --location --retry 3 --retry-delay 2 \
         --connect-timeout 30 \
         --output "$ARCHIVE_PATH" "$TOOLCHAIN_URL"
     echo "解压 Windows XP 工具链..."
-    if command -v cygpath >/dev/null 2>&1; then
-        TOOLCHAIN_ROOT_WINDOWS="$(cygpath -w "$TOOLCHAIN_ROOT")"
-    else
-        TOOLCHAIN_ROOT_WINDOWS="$TOOLCHAIN_ROOT"
-    fi
-    7z x -y "-o${TOOLCHAIN_ROOT_WINDOWS}" "$ARCHIVE_PATH" >/dev/null
+    (
+        cd "$TOOLCHAIN_ROOT"
+        7z x -y "$ARCHIVE_PATH" >/dev/null
+    )
     GCC_PATH="$(find "${TOOLCHAIN_ROOT}" -type f -name gcc.exe -print -quit)"
 fi
 
@@ -95,7 +88,9 @@ done < <(
         | sort -u
 )
 
-STAGE_ROOT="$(mktemp -d "$(dirname "$BUILD_ROOT")/com-can-test-xp-package.XXXXXX")"
+STAGE_ROOT="${REPO_DIR}/build/xp-package"
+rm -rf "$STAGE_ROOT"
+mkdir -p "$STAGE_ROOT"
 mkdir -p "${STAGE_ROOT}/${PACKAGE_ROOT}"
 cp "$APP_PATH" "${STAGE_ROOT}/${PACKAGE_ROOT}/COM_and_RJ45_TEST_XP.exe"
 cp "$PROJECT_DIR/windows_xp/README.md" \
