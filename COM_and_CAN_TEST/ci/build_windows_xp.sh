@@ -88,10 +88,15 @@ if [[ -z "$QMAKE_PATH" ]]; then
     sed "s|@QT_ROOT@|${QT_ROOT_FOR_QML}|g" "$QML_TEMPLATE" > "$QML_SCRIPT"
 
     echo "安装 Qt ${QT_VERSION_REQUIRED} 与 MinGW 4.9.2 32 位组件..."
-    if ! "$QT_INSTALLER" \
-            --platform minimal \
-            --no-force-installations \
-            --script "$QML_SCRIPT" >"$INSTALLER_LOG" 2>&1; then
+    INSTALLER_CMD=(
+        "$QT_INSTALLER"
+        --no-force-installations
+        --script "$QML_SCRIPT"
+    )
+    if command -v timeout >/dev/null 2>&1; then
+        INSTALLER_CMD=(timeout 1200 "${INSTALLER_CMD[@]}")
+    fi
+    if ! "${INSTALLER_CMD[@]}" >"$INSTALLER_LOG" 2>&1; then
         report_log_errors "Qt 5.6.3 installer" "$INSTALLER_LOG"
         exit 1
     fi

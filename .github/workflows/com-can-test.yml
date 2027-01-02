@@ -324,21 +324,29 @@ jobs:
           if-no-files-found: error
 
   windows-xp:
-    name: Windows XP x86 serial-only build
+    name: Windows XP x86 build (COM_and_CAN_TEST)
     runs-on: windows-2022
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
-      - name: Cache MinGW 4.9.2 toolchain
-        uses: actions/cache@v4
+      - name: Restore Qt 5.6.3 toolchain
+        id: qt563-cache
+        uses: actions/cache/restore@v4
         with:
-          path: ${{ github.workspace }}/build/xp-toolchain
-          key: qt-mingw492-xp-toolchain-v1
+          path: ${{ github.workspace }}/build/xp-qt563
+          key: qt563-mingw492-xp-v1
 
-      - name: Build Windows XP serial package
+      - name: Build Windows XP package from COM_and_CAN_TEST
         shell: bash
         run: bash COM_and_CAN_TEST/ci/build_windows_xp.sh
+
+      - name: Save Qt 5.6.3 toolchain
+        if: always() && steps.qt563-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}/build/xp-qt563
+          key: qt563-mingw492-xp-v1
 
       - name: Upload Windows XP package
         uses: actions/upload-artifact@v4
