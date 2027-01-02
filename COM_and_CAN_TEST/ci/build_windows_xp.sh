@@ -41,14 +41,38 @@ OBJDUMP_PATH="$(dirname "$GCC_PATH")/objdump.exe"
 STRIP_PATH="$(dirname "$GCC_PATH")/strip.exe"
 test -f "$OBJDUMP_PATH"
 test -f "$STRIP_PATH"
+chmod +x "$TOOLCHAIN_BIN"/*.exe 2>/dev/null || true
 
 rm -rf "$BUILD_ROOT"
 mkdir -p "$BUILD_ROOT"
 APP_PATH="${BUILD_ROOT}/COM_and_RJ45_TEST_XP.exe"
 COMPILE_LOG="${BUILD_ROOT}/gcc.log"
+GCC_VERSION_LOG="${BUILD_ROOT}/gcc-version.log"
+
+set +e
+"$GCC_PATH" --version >"$GCC_VERSION_LOG" 2>&1
+GCC_VERSION_RC=$?
+set -e
+if [[ "$GCC_VERSION_RC" -ne 0 ]]; then
+    compiler_summary="$(tr -d '\r' < "$GCC_VERSION_LOG" | tail -n 20 | paste -sd ' ' -)"
+    compiler_summary="${compiler_summary//%/%25}"
+    echo "::error title=MinGW startup failed::exit ${GCC_VERSION_RC}, bytes $(wc -c < "$GCC_VERSION_LOG"): ${compiler_summary}"
+    if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+        {
+            echo '## Windows XP MinGW startup output'
+            echo '```text'
+            cat "$GCC_VERSION_LOG"
+            echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
+    fi
+    cat "$GCC_VERSION_LOG" >&2
+    exit 1
+fi
+cat "$GCC_VERSION_LOG"
 
 echo "使用 MinGW 4.9.2 构建 Windows XP 串口版..."
-if ! (
+set +e
+(
     cd "$REPO_DIR"
     "$GCC_PATH" \
         -std=gnu99 \
@@ -64,13 +88,16 @@ if ! (
         -Wl,--major-subsystem-version=5,--minor-subsystem-version=1 \
         -ladvapi32 \
         -lgdi32
-) >"$COMPILE_LOG" 2>&1; then
+) >"$COMPILE_LOG" 2>&1
+COMPILE_RC=$?
+set -e
+if [[ "$COMPILE_RC" -ne 0 ]]; then
     compiler_summary="$(tr -d '\r' < "$COMPILE_LOG" | tail -n 20 | paste -sd ' ' -)"
     if [[ -z "$compiler_summary" ]]; then
-        compiler_summary="compile command failed with no output: $GCC_PATH"
+        compiler_summary="compile command failed with no output: exit ${COMPILE_RC}, $GCC_PATH"
     fi
     compiler_summary="${compiler_summary//%/%25}"
-    echo "::error title=MinGW compiler::${compiler_summary}"
+    echo "::error title=MinGW compiler::exit ${COMPILE_RC}: ${compiler_summary}"
     if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
         {
             echo '## Windows XP MinGW compiler output'
