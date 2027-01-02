@@ -6,10 +6,12 @@
 
 ## 配置
 
-在 `COM_and_CAN_TEST.ini` 中添加：
+在 `COM_and_CAN_TEST.ini` 中可以配置多个数字 section。每个 section 会出现在
+主板下拉框中，`name` 是显示名称：
 
 ```ini
-[SeavoGPIO]
+[1]
+name=SV1a-19024P-C(F8)
 out1=0xA06:2
 out2=0xA06:3
 out3=0xA06:4
@@ -18,20 +20,33 @@ in1=0xA07:6
 in2=0xA07:7
 in3=0xA06:0
 in4=0xA06:1
+
+[2]
+name=SV3b-64126-C (VR104-J6412)
+out1=0xA06:4
+out2=0xA06:5
+out3=0xA06:6
+out4=0xA06:7
+in1=0xA06:0
+in2=0xA06:1
+in3=0xA06:2
+in4=0xA06:3
 ```
 
 格式要求：
 
 - 端口范围 `0x0000`～`0xFFFF`。
 - bit 范围 `0`～`7`。
-- `out1`～`out4` 是最多四路输出，`in1`～`in4` 是最多四路输入；当前版本
-  要求八项完整填写。
+- 每个规则中的 `out1`～`out4`、`in1`～`in4` 八项必须完整填写。
 - 读到端口后只修改对应 bit，其他 bit 原样保留；写入后会回读校验。
+- 可以增加 `[3]`、`[4]` 等 section，下拉框会自动出现对应规则。
+- 兼容旧的单个 `[SeavoGPIO]` section。
 
-Windows 主板下拉框选择：
+Windows 主板下拉框会显示：
 
 ```text
-[信步] 自定义 I/O GPIO
+[信步] SV1a-19024P-C(F8)
+[信步] SV3b-64126-C (VR104-J6412)
 ```
 
 Linux 或需要启动时自动选择时，在 `[GPIO]` 中设置：
@@ -40,7 +55,9 @@ Linux 或需要启动时自动选择时，在 `[GPIO]` 中设置：
 windows_profile=seavo
 ```
 
-也可以启动时加 `--gpio` 后手动进入 GPIO 菜单。
+指定规则可使用 `windows_profile=seavo:2` 或
+`windows_profile=seavo:SV1a-19024P-C(F8)`；也可以启动时加 `--gpio`
+后手动进入 GPIO 菜单。
 
 ## 主板示例
 

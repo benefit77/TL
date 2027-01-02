@@ -209,6 +209,7 @@ struct SeavoVendorApi
 
 SeavoGpioWdtBackend::SeavoGpioWdtBackend()
     : m_vendor(nullptr)
+    , m_activeProfile(0)
     , m_ready(false)
     , m_watchdogStatus(QStringLiteral(
                        "不可用: 信步 I/O GPIO 模式不提供看门狗控制"))
@@ -223,7 +224,19 @@ SeavoGpioWdtBackend::~SeavoGpioWdtBackend()
 bool SeavoGpioWdtBackend::initialize(QString *errorMessage)
 {
     shutdown();
-    m_config = seavoGpioRuntimeConfig();
+    const SeavoGpioProfileList &profiles = seavoGpioProfiles();
+    if (m_activeProfile < 0 || m_activeProfile >= profiles.profiles.size()) {
+        m_gpioStatus = QStringLiteral("不可用: %1")
+                .arg(profiles.errorMessage.isEmpty()
+                     ? QStringLiteral("没有可用的 [SeavoGPIO] 规则")
+                     : profiles.errorMessage);
+        if (errorMessage) {
+            *errorMessage = m_gpioStatus;
+        }
+        return false;
+    }
+
+    m_config = profiles.profiles.at(m_activeProfile);
     if (!m_config.configured) {
         m_gpioStatus = QStringLiteral("不可用: %1")
                 .arg(m_config.errorMessage);
@@ -303,8 +316,7 @@ bool SeavoGpioWdtBackend::initialize(QString *errorMessage)
     }
 
     m_ready = true;
-    m_gpioStatus = QStringLiteral(
-                "信步 I/O GPIO 已连接（[SeavoGPIO] 自定义映射）");
+    m_gpioStatus = QStringLiteral("%1 已连接").arg(m_config.displayName);
     return true;
 }
 
@@ -377,7 +389,9 @@ QString SeavoGpioWdtBackend::gpioPinDisplayName(int pinIndex) const
 
 QString SeavoGpioWdtBackend::panelTitle() const
 {
-    return QStringLiteral("信步 I/O GPIO（自定义）");
+    return m_config.displayName.isEmpty()
+            ? QStringLiteral("信步 I/O GPIO（自定义）")
+            : m_config.displayName;
 }
 
 bool SeavoGpioWdtBackend::readPort(quint16 port, unsigned char *value)
@@ -490,22 +504,31 @@ int SeavoGpioWdtBackend::maxWatchdogTimeout() const
 
 QStringList SeavoGpioWdtBackend::boardProfiles() const
 {
-    return QStringList() << seavoCustomGpioBoardProfileName();
+    return seavoGpioBoardProfileNames();
 }
 
 int SeavoGpioWdtBackend::defaultBoardProfile() const
 {
-    return 0;
+    return qBound(0, seavoSelectedBoardProfileIndex()
+                  - seavoBoardProfileBaseIndex(),
+                  qMax(0, seavoBoardProfileCount() - 1));
 }
 
 bool SeavoGpioWdtBackend::setBoardProfile(int profileIndex)
 {
-    return profileIndex == 0;
+    if (profileIndex < 0 || profileIndex >= seavoBoardProfileCount()) {
+        return false;
+    }
+    if (profileIndex != m_activeProfile) {
+        shutdown();
+        m_activeProfile = profileIndex;
+    }
+    return true;
 }
 
 int SeavoGpioWdtBackend::boardProfile() const
 {
-    return 0;
+    return m_activeProfile;
 }
 
 std::unique_ptr<GpioWdtBackend> createSeavoGpioWdtBackend()
@@ -513,16 +536,34 @@ std::unique_ptr<GpioWdtBackend> createSeavoGpioWdtBackend()
     return std::unique_ptr<GpioWdtBackend>(new SeavoGpioWdtBackend());
 }
 
+std::unique_ptr<GpioWdtBackend> createSeavoGpioWdtBackendForProfile(int profileIndex)
+{
+    SeavoGpioWdtBackend *backend = new SeavoGpioWdtBackend();
+    if (!backend->setBoardProfile(profileIndex)) {
+        delete backend;
+        return std::unique_ptr<GpioWdtBackend>();
+    }
+    return std::unique_ptr<GpioWdtBackend>(backend);
+}
+
 QString seavoCustomGpioBoardProfileName()
 {
-    return QStringLiteral("[信步] 自定义 I/O GPIO");
+    const QStringList names = seavoGpioBoardProfileNames();
+    return names.isEmpty()
+            ? QStringLiteral("[信步] 自定义 I/O GPIO")
+            : names.first();
 }
 
 bool isSeavoGpioSelected()
 {
+    if (seavoBoardProfileCount() <= 0) {
+        return false;
+    }
     const int configured = gpioRuntimeConfig().forcedBoardProfile;
+    const int base = seavoBoardProfileBaseIndex();
+    const int count = seavoBoardProfileCount();
     if (configured >= 0) {
-        return configured == seavoCustomBoardProfileIndex();
+        return configured >= base && configured < base + count;
     }
 
     const QString identity = normalizedGpioMachineIdentity();

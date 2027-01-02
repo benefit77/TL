@@ -285,10 +285,12 @@ windows_profile=auto
 `SD64122 (USB/RS232 12V)` 使用 I/O `0xA06`，选择 `[芯辰] ...` 使用芯辰
 `libIoPort` SDK。
 
-信步主板可以直接修改 `[SeavoGPIO]`，每个通道填写 `端口:bit`：
+信步主板可以配置多个数字 section，每个 section 会生成一个下拉框规则，
+每个通道填写 `端口:bit`：
 
 ```ini
-[SeavoGPIO]
+[1]
+name=SV1a-19024P-C(F8)
 out1=0xA06:2
 out2=0xA06:3
 out3=0xA06:4
@@ -297,10 +299,22 @@ in1=0xA07:6
 in2=0xA07:7
 in3=0xA06:0
 in4=0xA06:1
+
+[2]
+name=SV3b-64126-C (VR104-J6412)
+out1=0xA06:4
+out2=0xA06:5
+out3=0xA06:6
+out4=0xA06:7
+in1=0xA06:0
+in2=0xA06:1
+in3=0xA06:2
+in4=0xA06:3
 ```
 
-Windows 下拉框选择 `[信步] 自定义 I/O GPIO` 使用该映射；Linux 或需要
-启动时自动选择可设置 `windows_profile=seavo`。完整示例见
+Windows 下拉框会自动出现 `[信步] SV1a-19024P-C(F8)` 和
+`[信步] SV3b-64126-C (VR104-J6412)`；可继续增加 `[3]`、`[4]`。Linux 或
+需要指定规则时设置 `windows_profile=seavo:2`。完整示例见
 [seavo/README.md](seavo/README.md)。
 
 支持该功能时，串口测试区域右侧会显示独立的“GPIO / 看门狗控制”面板，包含：

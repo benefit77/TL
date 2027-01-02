@@ -1,6 +1,8 @@
 #ifndef GPIOWDTCONFIG_H
 #define GPIOWDTCONFIG_H
 
+#include <QList>
+#include <QStringList>
 #include <QString>
 #include <QtGlobal>
 
@@ -24,15 +26,29 @@ struct SeavoGpioChannelConfig {
 };
 
 struct SeavoGpioRuntimeConfig {
+    QString id;
+    QString displayName;
+    QString nameToken;
     SeavoGpioChannelConfig outputs[4];
     SeavoGpioChannelConfig inputs[4];
     bool configured = false;
+    QString errorMessage;
+};
+
+struct SeavoGpioProfileList {
+    QList<SeavoGpioRuntimeConfig> profiles;
     QString errorMessage;
     QString sourceFile;
 };
 
 const GpioRuntimeConfig &gpioRuntimeConfig();
-const SeavoGpioRuntimeConfig &seavoGpioRuntimeConfig();
+const SeavoGpioProfileList &seavoGpioProfiles();
+QStringList seavoGpioBoardProfileNames();
+int seavoBoardProfileCount();
+int seavoBoardProfileBaseIndex();
+int seavoCatalogProfileIndex(int profileIndex);
+int seavoCatalogProfileIndexForToken(const QString &normalizedToken);
+int seavoSelectedBoardProfileIndex();
 int seavoCustomBoardProfileIndex();
 
 #endif // GPIOWDTCONFIG_H

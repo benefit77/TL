@@ -48,12 +48,14 @@ private:
 
     SeavoVendorApi *m_vendor;
     SeavoGpioRuntimeConfig m_config;
+    int m_activeProfile;
     bool m_ready;
     QString m_gpioStatus;
     QString m_watchdogStatus;
 };
 
 std::unique_ptr<GpioWdtBackend> createSeavoGpioWdtBackend();
+std::unique_ptr<GpioWdtBackend> createSeavoGpioWdtBackendForProfile(int profileIndex);
 QString seavoCustomGpioBoardProfileName();
 bool isSeavoGpioSelected();
 

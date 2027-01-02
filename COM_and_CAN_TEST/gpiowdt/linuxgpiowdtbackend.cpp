@@ -513,7 +513,10 @@ QStringList availableGpioBoardProfiles()
         return QStringList() << sd64122BoardProfileName();
     }
     if (isSeavoGpioSelected()) {
-        return QStringList() << seavoCustomGpioBoardProfileName();
+        const QStringList names = seavoGpioBoardProfileNames();
+        return names.isEmpty()
+                ? QStringList() << seavoCustomGpioBoardProfileName()
+                : names;
     }
     return QStringList()
             << (defaultLinuxGpioProfile() == 1
@@ -523,11 +526,22 @@ QStringList availableGpioBoardProfiles()
 
 int defaultGpioBoardProfileIndex()
 {
+    if (isSeavoGpioSelected() && seavoBoardProfileCount() > 0) {
+        return qBound(0, seavoSelectedBoardProfileIndex()
+                      - seavoBoardProfileBaseIndex(),
+                      seavoBoardProfileCount() - 1);
+    }
     return 0;
 }
 
 std::unique_ptr<GpioWdtBackend> createGpioWdtBackendForProfile(int profileIndex)
 {
+    if (isSeavoGpioSelected()) {
+        if (profileIndex < 0 || profileIndex >= seavoBoardProfileCount()) {
+            return std::unique_ptr<GpioWdtBackend>();
+        }
+        return createSeavoGpioWdtBackendForProfile(profileIndex);
+    }
     if (profileIndex != 0) {
         return std::unique_ptr<GpioWdtBackend>();
     }
@@ -536,9 +550,6 @@ std::unique_ptr<GpioWdtBackend> createGpioWdtBackendForProfile(int profileIndex)
     }
     if (isSd64122Machine()) {
         return createSd64122GpioWdtBackend();
-    }
-    if (isSeavoGpioSelected()) {
-        return createSeavoGpioWdtBackend();
     }
     LinuxGpioWdtBackend *backend = new LinuxGpioWdtBackend();
     backend->setBoardProfile(defaultLinuxGpioProfile());

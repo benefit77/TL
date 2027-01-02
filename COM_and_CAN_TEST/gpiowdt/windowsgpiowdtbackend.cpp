@@ -884,7 +884,7 @@ QStringList availableGpioBoardProfiles()
     for (int projectId = 0; projectId < xinchenProfileCount(); ++projectId) {
         result << xinchenBoardProfileDisplayName(projectId);
     }
-    result << seavoCustomGpioBoardProfileName();
+    result << seavoGpioBoardProfileNames();
     return result;
 }
 
@@ -897,7 +897,7 @@ int defaultGpioBoardProfileIndex()
         return kGpioZipProfileCount + 1;
     }
     if (isSeavoGpioSelected()) {
-        return seavoCustomBoardProfileIndex();
+        return seavoSelectedBoardProfileIndex();
     }
 
     const int profile = detectedBoardProfile();
@@ -916,8 +916,10 @@ std::unique_ptr<GpioWdtBackend> createGpioWdtBackendForProfile(int profileIndex)
     if (profileIndex == kGpioZipProfileCount + 1) {
         return createSd64122GpioWdtBackend();
     }
-    if (profileIndex == seavoCustomBoardProfileIndex()) {
-        return createSeavoGpioWdtBackend();
+    const int seavoBase = seavoBoardProfileBaseIndex();
+    if (profileIndex >= seavoBase
+            && profileIndex < seavoBase + seavoBoardProfileCount()) {
+        return createSeavoGpioWdtBackendForProfile(profileIndex - seavoBase);
     }
 
     int internalProfile = -1;
