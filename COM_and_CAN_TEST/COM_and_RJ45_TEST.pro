@@ -8,6 +8,7 @@ CONFIG += c++11
 contains(CONFIG, windows_xp) {
     TARGET = COM_and_RJ45_TEST_XP
     DEFINES += COM_CAN_TEST_WINDOWS_XP _WIN32_WINNT=0x0501 WINVER=0x0501
+    QMAKE_CFLAGS += -std=gnu99
     QMAKE_LFLAGS += -Wl,--major-subsystem-version=5,--minor-subsystem-version=1
 }
 
