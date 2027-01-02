@@ -340,18 +340,18 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/build/xp-qt563
-          key: qt563-mingw492-xp-v2
+          key: qt563-mingw492-xp-v3
 
       - name: Build Windows XP package from COM_and_CAN_TEST
         shell: bash
         run: bash COM_and_CAN_TEST/ci/build_windows_xp.sh
 
       - name: Save Qt 5.6.3 toolchain
-        if: always() && steps.qt563-cache.outputs.cache-hit != 'true'
+        if: always() && steps.qt563-cache.outputs.cache-hit != 'true' && hashFiles('build/xp-qt563/5.6.3/mingw49_32/bin/qmake.exe') != ''
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}/build/xp-qt563
-          key: qt563-mingw492-xp-v2
+          key: qt563-mingw492-xp-v3
 
       - name: Upload Windows XP package
         uses: actions/upload-artifact@v4

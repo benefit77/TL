@@ -350,7 +350,7 @@ def main():
             base_name = os.path.basename(name)
             destination = os.path.join(output_dir, base_name)
             print(
-                "下载 {}/{} ({:.1f} MiB)...".format(
+                "Downloading {}/{} ({:.1f} MiB)...".format(
                     collection_name, base_name, size / (1024.0 * 1024.0)
                 ),
                 flush=True,
@@ -368,7 +368,9 @@ def main():
                 )
 
         print(
-            "Qt 5.6.3 组件下载完成，共 {} 个文件。".format(len(selected)),
+            "Qt 5.6.3 component download complete: {} files.".format(
+                len(selected)
+            ),
             flush=True,
         )
     finally:
@@ -380,5 +382,5 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except Exception as exc:
-        print("错误：{}".format(exc), file=sys.stderr)
+        print("Error: {}".format(exc), file=sys.stderr)
         sys.exit(1)
