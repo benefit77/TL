@@ -114,6 +114,7 @@ for required_tool in "$QMAKE_PATH" "$GXX_PATH" "$OBJDUMP_PATH" "$WINDEPLOYQT_PAT
 done
 
 chmod +x "$QT_BIN"/*.exe "$MINGW_BIN"/*.exe 2>/dev/null || true
+printf '[Paths]\nPrefix=..\n' > "$QT_BIN/qt.conf"
 export PATH="${QT_BIN}:${MINGW_BIN}:${PATH}"
 
 QT_VERSION="$("$QMAKE_PATH" -query QT_VERSION | tr -d '\r')"
