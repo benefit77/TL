@@ -41,6 +41,40 @@ struct SeavoGpioProfileList {
     QString sourceFile;
 };
 
+struct XinchenGpioRuntimeConfig {
+    QString id;
+    QString displayName;
+    QString nameToken;
+    int projectId = -1;
+    bool configured = false;
+    QString errorMessage;
+};
+
+struct XinchenGpioProfileList {
+    QList<XinchenGpioRuntimeConfig> profiles;
+    QString errorMessage;
+    QString sourceFile;
+    bool builtInFallback = false;
+};
+
+struct YanyuGpioRuntimeConfig {
+    QString id;
+    QString displayName;
+    QString nameToken;
+    QString sourceName;
+    int pins[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+    bool c641 = false;
+    bool configured = false;
+    QString errorMessage;
+};
+
+struct YanyuGpioProfileList {
+    QList<YanyuGpioRuntimeConfig> profiles;
+    QString errorMessage;
+    QString sourceFile;
+    bool builtInFallback = false;
+};
+
 const GpioRuntimeConfig &gpioRuntimeConfig();
 const SeavoGpioProfileList &seavoGpioProfiles();
 QStringList seavoGpioBoardProfileNames();
@@ -50,5 +84,18 @@ int seavoCatalogProfileIndex(int profileIndex);
 int seavoCatalogProfileIndexForToken(const QString &normalizedToken);
 int seavoSelectedBoardProfileIndex();
 int seavoCustomBoardProfileIndex();
+
+const XinchenGpioProfileList &xinchenGpioProfiles();
+QStringList xinchenGpioBoardProfileNames();
+int xinchenGpioProfileCount();
+int xinchenGpioBoardProfileBaseIndex();
+int xinchenCatalogProfileIndex(int profileIndex);
+int xinchenCatalogProfileIndexForToken(const QString &normalizedToken);
+
+const YanyuGpioProfileList &yanyuGpioProfiles();
+QStringList yanyuGpioBoardProfileNames();
+int yanyuGpioProfileCount();
+int u4282BoardProfileIndex();
+int sd64122BoardProfileIndex();
 
 #endif // GPIOWDTCONFIG_H

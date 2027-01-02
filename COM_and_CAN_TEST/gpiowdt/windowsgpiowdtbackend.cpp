@@ -26,30 +26,6 @@ const int kGpioDataPort = 0xA02;
 const unsigned char kC641GpioSelect = 0x03;
 const int kSioIndexPort = 0x2E;
 const int kSioDataPort = 0x2F;
-const int kGpioZipProfileCount = 5;
-
-struct BoardProfile
-{
-    const char *name;
-    unsigned char gpioPins[kMaxGpio];
-    bool customC641;
-};
-
-/*
- * Pin arrays are copied from the per-board arrays in gpio.zip so that
- * gpiowdt's existing 0..7 pin indices keep the same meaning on Windows.
- */
-const BoardProfile kBoardProfiles[] = {
-    { "(C19,C43,C58,C81)", { 10, 36, 23, 37, 80, 51, 81, 52 }, false },
-    { "C110 v1.2",         { 52, 56, 55, 51, 47, 53, 50, 74 }, false },
-    { "C365",              { 10, 36, 23, 37, 80, 86, 81, 87 }, false },
-    { "TL670",             { 82, 36, 23, 37, 80, 86, 81, 87 }, false },
-    { "C641 (GPIO1)",      {  7,  3,  2,  6,  4,  0,  5,  1 }, true  }
-};
-
-static_assert(sizeof(kBoardProfiles) / sizeof(kBoardProfiles[0])
-              == kGpioZipProfileCount,
-              "gpio.zip profile table size changed");
 
 const unsigned char kC641InputBits[] = { 7, 2, 4, 5 };
 const unsigned char kC641OutputBits[] = { 3, 6, 0, 1 };
@@ -59,18 +35,17 @@ const int kXinchenTimerSeconds = 0;
 
 int windowsProfileCount()
 {
-    return kGpioZipProfileCount + xinchenProfileCount();
+    return yanyuGpioProfileCount() + xinchenGpioProfileCount();
 }
 
 QString windowsProfileName(int internalProfile)
 {
-    if (internalProfile >= 0 && internalProfile < kGpioZipProfileCount) {
-        return QString::fromLatin1(kBoardProfiles[internalProfile].name);
+    if (internalProfile >= 0 && internalProfile < yanyuGpioProfileCount()) {
+        return yanyuGpioProfiles().profiles.at(internalProfile).displayName;
     }
-    if (internalProfile >= kGpioZipProfileCount
-            && internalProfile < windowsProfileCount()) {
-        return xinchenBoardProfileDisplayName(
-                    internalProfile - kGpioZipProfileCount);
+    const int xinchenIndex = internalProfile - yanyuGpioProfileCount();
+    if (xinchenIndex >= 0 && xinchenIndex < xinchenGpioProfileCount()) {
+        return xinchenGpioProfiles().profiles.at(xinchenIndex).displayName;
     }
     return QString();
 }
@@ -142,42 +117,61 @@ QString normalizedBoardIdentity()
 
 int detectedBoardProfile()
 {
+    const int yanyuCount = yanyuGpioProfileCount();
+    const int xinchenCount = xinchenGpioProfileCount();
+    const int xinchenBase = xinchenGpioBoardProfileBaseIndex();
+
     const int configuredProfile = gpioRuntimeConfig().forcedBoardProfile;
     if (configuredProfile >= 0) {
-        if (configuredProfile < kGpioZipProfileCount) {
+        if (configuredProfile < yanyuCount) {
             return configuredProfile;
         }
-        if (configuredProfile >= kGpioZipProfileCount + 2
-                && configuredProfile < kGpioZipProfileCount + 2
-                   + xinchenProfileCount()) {
-            return configuredProfile - 2;
+        if (configuredProfile >= xinchenBase
+                && configuredProfile < xinchenBase + xinchenCount) {
+            return yanyuCount + (configuredProfile - xinchenBase);
         }
         return -1;
     }
 
     const QString identity = normalizedBoardIdentity();
-    if (identity.contains(QStringLiteral("C19"))
-            || identity.contains(QStringLiteral("C43"))
-            || identity.contains(QStringLiteral("C58"))
-            || identity.contains(QStringLiteral("C81"))) {
-        return 0;
-    }
-    if (identity.contains(QStringLiteral("C110"))) {
-        return 1;
-    }
-    if (identity.contains(QStringLiteral("C365"))) {
-        return 2;
-    }
-    if (identity.contains(QStringLiteral("TL670"))) {
-        return 3;
-    }
-    if (identity.contains(QStringLiteral("C641"))) {
-        return 4;
+    const YanyuGpioProfileList &yanyu = yanyuGpioProfiles();
+    for (int index = 0; index < yanyu.profiles.size(); ++index) {
+        const YanyuGpioRuntimeConfig &profile = yanyu.profiles.at(index);
+        QString token;
+        for (const QChar character : profile.sourceName) {
+            if (character.isLetterOrNumber()) {
+                token.append(character.toUpper());
+            } else {
+                if (token.size() >= 3 && identity.contains(token)) {
+                    return index;
+                }
+                token.clear();
+            }
+        }
+        if (token.size() >= 3 && identity.contains(token)) {
+            return index;
+        }
     }
 
     const int xinchenProjectId = detectXinchenProjectId(identity);
     if (xinchenProjectId >= 0) {
-        return kGpioZipProfileCount + xinchenProjectId;
+        const XinchenGpioProfileList &xinchen = xinchenGpioProfiles();
+        for (int index = 0; index < xinchen.profiles.size(); ++index) {
+            if (xinchen.profiles.at(index).projectId == xinchenProjectId) {
+                return yanyuCount + index;
+            }
+        }
+        if (xinchenProjectId < xinchen.profiles.size()) {
+            return yanyuCount + xinchenProjectId;
+        }
+    }
+
+    const XinchenGpioProfileList &xinchen = xinchenGpioProfiles();
+    for (int index = 0; index < xinchen.profiles.size(); ++index) {
+        const QString nameToken = xinchen.profiles.at(index).nameToken;
+        if (!nameToken.isEmpty() && identity.contains(nameToken)) {
+            return yanyuCount + index;
+        }
     }
     return -1;
 }
@@ -323,6 +317,21 @@ bool WindowsGpioWdtBackend::initialize(QString *errorMessage)
 
 bool WindowsGpioWdtBackend::initializeWinRing0(QString *errorMessage)
 {
+    const YanyuGpioProfileList &yanyuProfiles = yanyuGpioProfiles();
+    if (activeProfile < 0 || activeProfile >= yanyuProfiles.profiles.size()
+            || !yanyuProfiles.profiles.at(activeProfile).configured) {
+        gpioStatus = QStringLiteral("不可用: %1")
+                .arg(activeProfile >= 0
+                     && activeProfile < yanyuProfiles.profiles.size()
+                     ? yanyuProfiles.profiles.at(activeProfile).errorMessage
+                     : QStringLiteral("研域主板配置索引无效"));
+        watchdogStatus = gpioStatus;
+        if (errorMessage) {
+            *errorMessage = gpioStatus;
+        }
+        return false;
+    }
+
     if (!winring0_Init()) {
         gpioStatus = QStringLiteral("WinRing0 初始化失败");
         watchdogStatus = gpioStatus;
@@ -428,7 +437,30 @@ bool WindowsGpioWdtBackend::initializeXinchen(QString *errorMessage)
         return false;
     }
 
-    const int projectId = activeProfile - kGpioZipProfileCount;
+    const int xinchenIndex = activeProfile - yanyuGpioProfileCount();
+    const XinchenGpioProfileList &xinchenProfiles = xinchenGpioProfiles();
+    if (xinchenIndex < 0 || xinchenIndex >= xinchenProfiles.profiles.size()) {
+        gpioStatus = QStringLiteral("不可用: 芯辰配置索引无效");
+        watchdogStatus = gpioStatus;
+        if (errorMessage) {
+            *errorMessage = gpioStatus;
+        }
+        closeXinchen();
+        return false;
+    }
+    const XinchenGpioRuntimeConfig &profile =
+            xinchenProfiles.profiles.at(xinchenIndex);
+    if (!profile.configured) {
+        gpioStatus = QStringLiteral("不可用: %1").arg(profile.errorMessage);
+        watchdogStatus = gpioStatus;
+        if (errorMessage) {
+            *errorMessage = gpioStatus;
+        }
+        closeXinchen();
+        return false;
+    }
+
+    const int projectId = profile.projectId;
     const int initResult = xinchen->init(&xinchen->handle, projectId, 0);
     if (initResult != 0 || xinchen->handle == nullptr) {
         gpioStatus = QStringLiteral(
@@ -536,7 +568,13 @@ bool WindowsGpioWdtBackend::setGpioLevel(int pinIndex, bool high)
         return setC641GpioLevel(pinIndex, high);
     }
 
-    const unsigned char physicalPin = kBoardProfiles[activeProfile].gpioPins[pinIndex];
+    const YanyuGpioProfileList &yanyuProfiles = yanyuGpioProfiles();
+    if (activeProfile < 0 || activeProfile >= yanyuProfiles.profiles.size()
+            || !yanyuProfiles.profiles.at(activeProfile).configured) {
+        return false;
+    }
+    const unsigned char physicalPin = static_cast<unsigned char>(
+                yanyuProfiles.profiles.at(activeProfile).pins[pinIndex]);
     libsiogpio_GPIO_SetOutput(physicalPin, high ? 1 : 0);
     return true;
 }
@@ -554,7 +592,13 @@ int WindowsGpioWdtBackend::getGpioLevel(int pinIndex)
         return getC641GpioLevel(pinIndex);
     }
 
-    const unsigned char physicalPin = kBoardProfiles[activeProfile].gpioPins[pinIndex];
+    const YanyuGpioProfileList &yanyuProfiles = yanyuGpioProfiles();
+    if (activeProfile < 0 || activeProfile >= yanyuProfiles.profiles.size()
+            || !yanyuProfiles.profiles.at(activeProfile).configured) {
+        return -1;
+    }
+    const unsigned char physicalPin = static_cast<unsigned char>(
+                yanyuProfiles.profiles.at(activeProfile).pins[pinIndex]);
     return libsiogpio_GPIO_GetInput(physicalPin) ? 1 : 0;
 }
 
@@ -698,13 +742,13 @@ int WindowsGpioWdtBackend::boardProfile() const
 bool WindowsGpioWdtBackend::isC641Profile() const
 {
     return activeProfile >= 0
-            && activeProfile < kGpioZipProfileCount
-            && kBoardProfiles[activeProfile].customC641;
+            && activeProfile < yanyuGpioProfileCount()
+            && yanyuGpioProfiles().profiles.at(activeProfile).c641;
 }
 
 bool WindowsGpioWdtBackend::isXinchenProfile() const
 {
-    return activeProfile >= kGpioZipProfileCount
+    return activeProfile >= yanyuGpioProfileCount()
             && activeProfile < windowsProfileCount();
 }
 
@@ -876,14 +920,10 @@ std::unique_ptr<GpioWdtBackend> createGpioWdtBackend()
 QStringList availableGpioBoardProfiles()
 {
     QStringList result;
-    for (int i = 0; i < kGpioZipProfileCount; ++i) {
-        result << QString::fromLatin1(kBoardProfiles[i].name);
-    }
+    result << yanyuGpioBoardProfileNames();
     result << u4282GpioBoardProfileName();
     result << sd64122BoardProfileName();
-    for (int projectId = 0; projectId < xinchenProfileCount(); ++projectId) {
-        result << xinchenBoardProfileDisplayName(projectId);
-    }
+    result << xinchenGpioBoardProfileNames();
     result << seavoGpioBoardProfileNames();
     return result;
 }
@@ -891,29 +931,30 @@ QStringList availableGpioBoardProfiles()
 int defaultGpioBoardProfileIndex()
 {
     if (isU4282GpioMachine()) {
-        return kGpioZipProfileCount;
+        return u4282BoardProfileIndex();
     }
     if (isSd64122Machine()) {
-        return kGpioZipProfileCount + 1;
+        return sd64122BoardProfileIndex();
     }
     if (isSeavoGpioSelected()) {
         return seavoSelectedBoardProfileIndex();
     }
 
     const int profile = detectedBoardProfile();
-    if (profile >= kGpioZipProfileCount && profile < windowsProfileCount()) {
-        return kGpioZipProfileCount + 2
-                + (profile - kGpioZipProfileCount);
+    const int yanyuCount = yanyuGpioProfileCount();
+    if (profile >= yanyuCount && profile < windowsProfileCount()) {
+        return xinchenGpioBoardProfileBaseIndex()
+                + (profile - yanyuCount);
     }
-    return profile >= 0 && profile < kGpioZipProfileCount ? profile : 0;
+    return profile >= 0 && profile < yanyuCount ? profile : 0;
 }
 
 std::unique_ptr<GpioWdtBackend> createGpioWdtBackendForProfile(int profileIndex)
 {
-    if (profileIndex == kGpioZipProfileCount) {
+    if (profileIndex == u4282BoardProfileIndex()) {
         return createU4282GpioWdtBackend();
     }
-    if (profileIndex == kGpioZipProfileCount + 1) {
+    if (profileIndex == sd64122BoardProfileIndex()) {
         return createSd64122GpioWdtBackend();
     }
     const int seavoBase = seavoBoardProfileBaseIndex();
@@ -923,12 +964,13 @@ std::unique_ptr<GpioWdtBackend> createGpioWdtBackendForProfile(int profileIndex)
     }
 
     int internalProfile = -1;
-    if (profileIndex >= 0 && profileIndex < kGpioZipProfileCount) {
+    const int yanyuCount = yanyuGpioProfileCount();
+    const int xinchenBase = xinchenGpioBoardProfileBaseIndex();
+    if (profileIndex >= 0 && profileIndex < yanyuCount) {
         internalProfile = profileIndex;
-    } else if (profileIndex >= kGpioZipProfileCount + 2
-               && profileIndex < kGpioZipProfileCount + 2
-                  + xinchenProfileCount()) {
-        internalProfile = profileIndex - 2;
+    } else if (profileIndex >= xinchenBase
+               && profileIndex < xinchenBase + xinchenGpioProfileCount()) {
+        internalProfile = yanyuCount + (profileIndex - xinchenBase);
     }
     if (internalProfile < 0) {
         return std::unique_ptr<GpioWdtBackend>();

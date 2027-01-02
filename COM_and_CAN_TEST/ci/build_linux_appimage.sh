@@ -79,6 +79,12 @@ install -m 0644 \
 install -m 0644 \
     "$PROJECT_DIR/SeavoGPIO.ini" \
     "$APPDIR/usr/bin/SeavoGPIO.ini"
+install -m 0644 \
+    "$PROJECT_DIR/XinchenGPIO.ini" \
+    "$APPDIR/usr/bin/XinchenGPIO.ini"
+install -m 0644 \
+    "$PROJECT_DIR/YanyuGPIO.ini" \
+    "$APPDIR/usr/bin/YanyuGPIO.ini"
 
 copy_optional()
 {

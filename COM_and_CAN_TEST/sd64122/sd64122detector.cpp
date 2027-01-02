@@ -7,7 +7,7 @@ bool isSd64122Machine()
 {
     const GpioRuntimeConfig &config = gpioRuntimeConfig();
     if (config.forcedBoardProfile >= 0) {
-        return config.forcedBoardProfile == 6;
+        return config.forcedBoardProfile == sd64122BoardProfileIndex();
     }
 
     return normalizedGpioMachineIdentity().contains(QStringLiteral("SD64122"));

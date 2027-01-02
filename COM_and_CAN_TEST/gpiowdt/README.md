@@ -47,6 +47,13 @@ Windows 版本提供以下主板引脚配置：
 - `SD64122 (USB/RS232 12V)`（切换后使用 Seavo I/O 12V 电源后端）
 - `[芯辰] ITX19D` 等 37 个 `PROJECT_IDENT` 型号（使用芯辰 SDK）
 - 数字 section 定义的全部 `[信步] ...` 自定义规则
+- `[研域] ...` 规则由 `YanyuGPIO.ini` 动态定义
+
+三个厂商规则文件：
+
+- `YanyuGPIO.ini`：研域 8 个物理引脚和 `standard`/`c641` 驱动类型。
+- `XinchenGPIO.ini`：芯辰显示名称与 `project_id`。
+- `SeavoGPIO.ini`：信步四路 DO/DI 的 `端口:bit`。
 
 这些配置的 8 路引脚顺序与 `gpio.zip` 中对应 Linux 驱动保持一致。请选择与目标主板
 完全一致的配置；选择错误可能控制错误的引脚。

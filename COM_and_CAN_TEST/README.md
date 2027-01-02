@@ -37,13 +37,13 @@ make -j$(nproc)
 Request 时会生成以下制品：
 
 - `COM_and_RJ45_TEST-linux-x86_64`：Linux 压缩包，内含通用 AppImage、
-  `COM_and_CAN_TEST.ini`、`SeavoGPIO.ini`、说明文档和 `can/linux`
-  厂商库目录。AppImage 在
+  `COM_and_CAN_TEST.ini`、`YanyuGPIO.ini`、`XinchenGPIO.ini`、
+  `SeavoGPIO.ini`、说明文档和 `can/linux` 厂商库目录。AppImage 在
   CentOS 7.9 中构建，并自动在 CentOS 7.9、Ubuntu 18.04、Ubuntu 20.04 中
   验证启动。
 - `COM_and_RJ45_TEST-windows-x64`：使用 Qt 5.15.2 MinGW 64 位构建，包含
-  `windeployqt` 生成的运行时、`COM_and_CAN_TEST.ini`、`SeavoGPIO.ini`、
-  WinRing0 驱动和 `can/windows` 厂商 DLL 目录。
+  `windeployqt` 生成的运行时、主配置、三个厂商 GPIO 配置、WinRing0 驱动
+  和 `can/windows` 厂商 DLL 目录。
 
 Linux 包会在 `u4282/linux/libSvApi.so` 和
 `sd64122/linux/libSvApi.so`、`seavo/linux/libSvApi.so` 各放一份 Seavo
@@ -253,9 +253,13 @@ Linux 下满足以下任一条件时显示：
 Windows 下会读取 BIOS/SMBIOS 主板型号，只对已支持的
 `(C19,C43,C58,C81)`、`C110`、`C365`、`TL670`、`C641` 主板显示；识别到
 `U4282` 时自动切换到 TCA9554 GPIO 后端，识别到芯辰型号名时自动选择对应
-芯辰配置。主板下拉框会列出原有五组配置、`U4282`、`SD64122`，以及芯辰
-`PROJECT_IDENT` 中的全部 37 个 `[芯辰] ...` 型号和
-`[信步] 自定义 I/O GPIO`，可直接手动切换。
+芯辰配置。主板下拉框中的研域、芯辰、信步规则均为动态读取：
+
+- `YanyuGPIO.ini`：`[研域] C19/C110/C365/TL670/C641`
+- `XinchenGPIO.ini`：`[芯辰] ...`，通过 `project_id` 指定 `PROJECT_IDENT`
+- `SeavoGPIO.ini`：`[信步] ...`，通过 `端口:bit` 指定 I/O 映射
+
+三份文件都支持多个数字 section；修改后重启软件即可在下拉框看到新规则。
 其他主板默认隐藏，不会初始化 WinRing0。
 
 不满足条件时，GUI 会隐藏右侧面板，TUI 会隐藏 GPIO 菜单。可以使用
@@ -317,6 +321,28 @@ Windows 下拉框会自动出现 `[信步] SV1a-19024P-C(F8)` 和
 `[信步] SV3b-64126-C (VR104-J6412)`；可继续增加 `[3]`、`[4]`。Linux 或
 需要指定规则时设置 `windows_profile=seavo:2`。完整示例见
 [seavo/README.md](seavo/README.md)。
+
+芯辰 Windows 规则单独保存在 `XinchenGPIO.ini`，格式为：
+
+```ini
+[1]
+name=ITX86M
+project_id=27
+```
+
+研域 Windows 规则单独保存在 `YanyuGPIO.ini`，格式为：
+
+```ini
+[1]
+name=C365
+pins=10,36,23,37,80,86,81,87
+driver=standard
+
+[2]
+name=C641 (GPIO1)
+pins=7,3,2,6,4,0,5,1
+driver=c641
+```
 
 支持该功能时，串口测试区域右侧会显示独立的“GPIO / 看门狗控制”面板，包含：
 

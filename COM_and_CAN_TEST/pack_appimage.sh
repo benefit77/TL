@@ -43,6 +43,8 @@ mkdir -p "$APPDIR/usr/share/icons/hicolor/256x256/apps"
 cp "$APP_NAME" "$APPDIR/usr/bin/"
 cp "COM_and_CAN_TEST.ini" "$APPDIR/usr/bin/"
 cp "SeavoGPIO.ini" "$APPDIR/usr/bin/"
+cp "XinchenGPIO.ini" "$APPDIR/usr/bin/"
+cp "YanyuGPIO.ini" "$APPDIR/usr/bin/"
 
 # 复制 CAN 动态库（AppImage 外部查找的备用，也打包进 AppDir）
 mkdir -p "$APPDIR/usr/bin/cx"

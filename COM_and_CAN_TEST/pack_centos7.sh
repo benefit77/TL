@@ -52,6 +52,8 @@ mkdir -p "$APPDIR/usr/share/icons/hicolor/48x48/apps"
 cp "$SCRIPT_DIR/$APP_NAME" "$APPDIR/usr/bin/"
 cp "$SCRIPT_DIR/COM_and_CAN_TEST.ini" "$APPDIR/usr/bin/"
 cp "$SCRIPT_DIR/SeavoGPIO.ini" "$APPDIR/usr/bin/"
+cp "$SCRIPT_DIR/XinchenGPIO.ini" "$APPDIR/usr/bin/"
+cp "$SCRIPT_DIR/YanyuGPIO.ini" "$APPDIR/usr/bin/"
 
 # ---- 4. 复制 CAN 动态库 ----
 echo "[4/7] 复制 CAN 动态库..."

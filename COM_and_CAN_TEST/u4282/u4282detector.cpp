@@ -7,7 +7,7 @@ bool isU4282GpioMachine()
 {
     const GpioRuntimeConfig &config = gpioRuntimeConfig();
     if (config.forcedBoardProfile >= 0) {
-        return config.forcedBoardProfile == 5;
+        return config.forcedBoardProfile == u4282BoardProfileIndex();
     }
 
     return normalizedGpioMachineIdentity().contains(QStringLiteral("U4282"));

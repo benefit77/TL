@@ -62,7 +62,10 @@ QString findLinuxGpioModulePath()
 
 bool xinchenLinuxBoardDetected()
 {
-    if (gpioRuntimeConfig().forcedBoardProfile >= 7) {
+    const int forced = gpioRuntimeConfig().forcedBoardProfile;
+    if (forced >= xinchenGpioBoardProfileBaseIndex()
+            && forced < xinchenGpioBoardProfileBaseIndex()
+               + xinchenGpioProfileCount()) {
         return true;
     }
     return detectXinchenProjectId(

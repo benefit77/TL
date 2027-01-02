@@ -27,38 +27,6 @@ int parseBoardProfile(const QString &value)
     if (token.isEmpty() || token == QStringLiteral("auto")) {
         return -1;
     }
-    if (token == QStringLiteral("0")
-            || token == QStringLiteral("c19")
-            || token == QStringLiteral("c43")
-            || token == QStringLiteral("c58")
-            || token == QStringLiteral("c81")
-            || token.contains(QStringLiteral("c19c43c58c81"))) {
-        return 0;
-    }
-    if (token == QStringLiteral("1")
-            || token.contains(QStringLiteral("c110"))) {
-        return 1;
-    }
-    if (token == QStringLiteral("2")
-            || token.contains(QStringLiteral("c365"))) {
-        return 2;
-    }
-    if (token == QStringLiteral("3")
-            || token.contains(QStringLiteral("tl670"))) {
-        return 3;
-    }
-    if (token == QStringLiteral("4")
-            || token.contains(QStringLiteral("c641"))) {
-        return 4;
-    }
-    if (token == QStringLiteral("5")
-            || token.contains(QStringLiteral("u4282"))) {
-        return 5;
-    }
-    if (token == QStringLiteral("6")
-            || token.contains(QStringLiteral("sd64122"))) {
-        return 6;
-    }
     const int seavoCatalogIndex = seavoCatalogProfileIndexForToken(token);
     if (seavoCatalogIndex >= 0) {
         return seavoCatalogIndex;
@@ -68,10 +36,62 @@ int parseBoardProfile(const QString &value)
             || token == QStringLiteral("seavocustom")) {
         return seavoCustomBoardProfileIndex();
     }
-    for (int projectId = 0; projectId < xinchenProfileCount(); ++projectId) {
-        const QString boardName = xinchenBoardName(projectId).toLower();
-        if (!boardName.isEmpty() && token.contains(boardName)) {
-            return 7 + projectId;
+
+    if (token.contains(QStringLiteral("u4282"))) {
+        return u4282BoardProfileIndex();
+    }
+    if (token.contains(QStringLiteral("sd64122"))) {
+        return sd64122BoardProfileIndex();
+    }
+
+    bool numericToken = false;
+    const int numericProfile = token.toInt(&numericToken);
+    if (numericToken) {
+        if (numericProfile >= 0 && numericProfile < yanyuGpioProfileCount()) {
+            return numericProfile;
+        }
+        if (numericProfile == u4282BoardProfileIndex()) {
+            return numericProfile;
+        }
+        if (numericProfile == sd64122BoardProfileIndex()) {
+            return numericProfile;
+        }
+        if (numericProfile >= xinchenGpioBoardProfileBaseIndex()
+                && numericProfile < xinchenGpioBoardProfileBaseIndex()
+                   + xinchenGpioProfileCount()) {
+            return numericProfile;
+        }
+        if (numericProfile >= seavoBoardProfileBaseIndex()
+                && numericProfile < seavoBoardProfileBaseIndex()
+                   + seavoBoardProfileCount()) {
+            return numericProfile;
+        }
+    }
+
+    const YanyuGpioProfileList &yanyu = yanyuGpioProfiles();
+    for (int index = 0; index < yanyu.profiles.size(); ++index) {
+        const YanyuGpioRuntimeConfig &profile = yanyu.profiles.at(index);
+        const QString id = normalizedToken(profile.id);
+        if (token == id || token == profile.nameToken
+                || (!profile.nameToken.isEmpty()
+                    && token.length() >= 3
+                    && (token.contains(profile.nameToken)
+                        || profile.nameToken.contains(token)))) {
+            return index;
+        }
+    }
+
+    const XinchenGpioProfileList &xinchen = xinchenGpioProfiles();
+    const int xinchenTokenIndex = xinchenCatalogProfileIndexForToken(token);
+    if (xinchenTokenIndex >= 0) {
+        return xinchenTokenIndex;
+    }
+    for (int index = 0; index < xinchen.profiles.size(); ++index) {
+        const XinchenGpioRuntimeConfig &profile = xinchen.profiles.at(index);
+        const QString id = normalizedToken(profile.id);
+        if (token == id || (!profile.nameToken.isEmpty()
+                            && token.contains(profile.nameToken))) {
+            return xinchenCatalogProfileIndex(index);
         }
     }
     return -1;
@@ -180,11 +200,12 @@ QStringList configCandidates()
     return unique;
 }
 
-QStringList seavoConfigCandidates()
+QStringList namedConfigCandidates(const QString &fileName,
+                                  const char *environmentVariable)
 {
     QStringList candidates;
     const QString explicitPath = QString::fromLocal8Bit(
-                qgetenv("COM_CAN_TEST_SEAVO_CONFIG")).trimmed();
+                qgetenv(environmentVariable)).trimmed();
     if (!explicitPath.isEmpty()) {
         candidates.append(QFileInfo(explicitPath).absoluteFilePath());
     }
@@ -193,22 +214,22 @@ QStringList seavoConfigCandidates()
                 qgetenv("APPIMAGE")).trimmed();
     if (!appImagePath.isEmpty()) {
         candidates.append(QFileInfo(appImagePath).absoluteDir()
-                          .filePath(QStringLiteral("SeavoGPIO.ini")));
+                          .filePath(fileName));
     }
 
     const QString mainConfigPath = QString::fromLocal8Bit(
                 qgetenv("COM_CAN_TEST_CONFIG")).trimmed();
     if (!mainConfigPath.isEmpty()) {
         candidates.append(QFileInfo(mainConfigPath).absoluteDir()
-                          .filePath(QStringLiteral("SeavoGPIO.ini")));
+                          .filePath(fileName));
     }
 
     candidates.append(
                 QCoreApplication::applicationDirPath()
-                + QStringLiteral("/SeavoGPIO.ini"));
+                + QLatin1Char('/') + fileName);
     candidates.append(
                 QDir::currentPath()
-                + QStringLiteral("/SeavoGPIO.ini"));
+                + QLatin1Char('/') + fileName);
 
     QStringList unique;
     for (const QString &candidate : candidates) {
@@ -218,6 +239,24 @@ QStringList seavoConfigCandidates()
         }
     }
     return unique;
+}
+
+QStringList seavoConfigCandidates()
+{
+    return namedConfigCandidates(QStringLiteral("SeavoGPIO.ini"),
+                                 "COM_CAN_TEST_SEAVO_CONFIG");
+}
+
+QStringList xinchenConfigCandidates()
+{
+    return namedConfigCandidates(QStringLiteral("XinchenGPIO.ini"),
+                                 "COM_CAN_TEST_XINCHEN_CONFIG");
+}
+
+QStringList yanyuConfigCandidates()
+{
+    return namedConfigCandidates(QStringLiteral("YanyuGPIO.ini"),
+                                 "COM_CAN_TEST_YANYU_CONFIG");
 }
 
 GpioRuntimeConfig loadConfig()
@@ -394,6 +433,265 @@ SeavoGpioProfileList loadSeavoGpioConfig()
     return result;
 }
 
+QStringList sortedIniGroups(QSettings &settings)
+{
+    QStringList groups = settings.childGroups();
+    std::sort(groups.begin(), groups.end(),
+              [](const QString &left, const QString &right) {
+        bool leftNumeric = false;
+        bool rightNumeric = false;
+        const int leftNumber = left.toInt(&leftNumeric);
+        const int rightNumber = right.toInt(&rightNumeric);
+        if (leftNumeric && rightNumeric) {
+            return leftNumber < rightNumber;
+        }
+        if (leftNumeric != rightNumeric) {
+            return leftNumeric;
+        }
+        return left.compare(right, Qt::CaseInsensitive) < 0;
+    });
+    return groups;
+}
+
+bool isNamedRuleGroup(const QString &name, const QString &prefix)
+{
+    if (name.startsWith(prefix + QLatin1Char('_'), Qt::CaseInsensitive)) {
+        return true;
+    }
+    bool numeric = false;
+    name.toInt(&numeric);
+    return numeric;
+}
+
+QString namedRuleBaseName(const QString &groupName, const QString &prefix)
+{
+    if (groupName.startsWith(prefix + QLatin1Char('_'),
+                             Qt::CaseInsensitive)) {
+        const QString suffix = groupName.mid(prefix.size() + 1);
+        return suffix.isEmpty() ? groupName : suffix;
+    }
+    bool numeric = false;
+    groupName.toInt(&numeric);
+    if (numeric) {
+        return QStringLiteral("规则 %1").arg(groupName);
+    }
+    return groupName;
+}
+
+XinchenGpioProfileList builtInXinchenProfiles()
+{
+    XinchenGpioProfileList result;
+    result.builtInFallback = true;
+    for (int projectId = 0; projectId < xinchenProfileCount(); ++projectId) {
+        XinchenGpioRuntimeConfig profile;
+        profile.id = QString::number(projectId + 1);
+        const QString name = xinchenBoardName(projectId);
+        profile.displayName = QStringLiteral("[芯辰] %1").arg(name);
+        profile.nameToken = normalizedToken(name);
+        profile.projectId = projectId;
+        profile.configured = true;
+        result.profiles.append(profile);
+    }
+    return result;
+}
+
+XinchenGpioProfileList loadXinchenProfilesFromFile(const QString &candidate)
+{
+    XinchenGpioProfileList result;
+    result.sourceFile = candidate;
+
+    QSettings settings(candidate, QSettings::IniFormat);
+    const QStringList groups = sortedIniGroups(settings);
+    for (const QString &group : groups) {
+        if (!isNamedRuleGroup(group, QStringLiteral("XinchenGPIO"))) {
+            continue;
+        }
+        settings.beginGroup(group);
+        const QString customName = settings.value(
+                    QStringLiteral("name")).toString().trimmed();
+        const QString baseName = customName.isEmpty()
+                ? namedRuleBaseName(group, QStringLiteral("XinchenGPIO"))
+                : customName;
+
+        XinchenGpioRuntimeConfig profile;
+        profile.id = group;
+        profile.displayName = QStringLiteral("[芯辰] %1").arg(baseName);
+        profile.nameToken = normalizedToken(baseName);
+
+        bool projectOk = false;
+        const int projectId = settings.value(
+                    QStringLiteral("project_id"),
+                    QStringLiteral("-1")).toInt(&projectOk);
+        if (!projectOk || projectId < 0 || projectId > 255) {
+            profile.errorMessage = QStringLiteral(
+                        "[%1] project_id 必须是非负整数").arg(group);
+        } else {
+            profile.projectId = projectId;
+            profile.configured = true;
+        }
+        settings.endGroup();
+        result.profiles.append(profile);
+    }
+    if (result.profiles.isEmpty()) {
+        result.errorMessage = QStringLiteral(
+                    "%1 中未找到 [1]/[2] 或 [XinchenGPIO_*] 规则")
+                .arg(candidate);
+    }
+    return result;
+}
+
+XinchenGpioProfileList loadXinchenGpioConfig()
+{
+    for (const QString &candidate : xinchenConfigCandidates()) {
+        if (!QFileInfo::exists(candidate)) {
+            continue;
+        }
+        return loadXinchenProfilesFromFile(candidate);
+    }
+    return builtInXinchenProfiles();
+}
+
+bool parsePinList(const QString &value, int pins[8], QString *errorMessage)
+{
+    QString normalized = value;
+    normalized.replace(QLatin1Char(';'), QLatin1Char(','));
+    normalized.replace(QLatin1Char(' '), QLatin1Char(','));
+    normalized.replace(QLatin1Char('\t'), QLatin1Char(','));
+    const QStringList parts = normalized.split(
+                QLatin1Char(','), QString::SkipEmptyParts);
+    if (parts.size() != 8) {
+        if (errorMessage) {
+            *errorMessage = QStringLiteral("pins 必须包含 8 个引脚号");
+        }
+        return false;
+    }
+    for (int index = 0; index < 8; ++index) {
+        bool ok = false;
+        const int pin = parts.at(index).trimmed().toInt(&ok, 10);
+        if (!ok || pin < 0 || pin > 255) {
+            if (errorMessage) {
+                *errorMessage = QStringLiteral(
+                            "pins[%1] 必须是 0-255：%2")
+                        .arg(index).arg(parts.at(index));
+            }
+            return false;
+        }
+        pins[index] = pin;
+    }
+    return true;
+}
+
+YanyuGpioProfileList builtInYanyuProfiles()
+{
+    struct BuiltInRule {
+        const char *name;
+        int pins[8];
+        bool c641;
+    };
+    const BuiltInRule rules[] = {
+        { "(C19,C43,C58,C81)", { 10, 36, 23, 37, 80, 51, 81, 52 }, false },
+        { "C110 v1.2",         { 52, 56, 55, 51, 47, 53, 50, 74 }, false },
+        { "C365",              { 10, 36, 23, 37, 80, 86, 81, 87 }, false },
+        { "TL670",             { 82, 36, 23, 37, 80, 86, 81, 87 }, false },
+        { "C641 (GPIO1)",      {  7,  3,  2,  6,  4,  0,  5,  1 }, true  }
+    };
+    const int count = int(sizeof(rules) / sizeof(rules[0]));
+
+    YanyuGpioProfileList result;
+    result.builtInFallback = true;
+    for (int index = 0; index < count; ++index) {
+        YanyuGpioRuntimeConfig profile;
+        profile.id = QString::number(index + 1);
+        profile.displayName = QStringLiteral("[研域] %1")
+                .arg(QString::fromLatin1(rules[index].name));
+        profile.nameToken = normalizedToken(
+                    QString::fromLatin1(rules[index].name));
+        profile.sourceName = QString::fromLatin1(rules[index].name);
+        for (int pin = 0; pin < 8; ++pin) {
+            profile.pins[pin] = rules[index].pins[pin];
+        }
+        profile.c641 = rules[index].c641;
+        profile.configured = true;
+        result.profiles.append(profile);
+    }
+    return result;
+}
+
+YanyuGpioProfileList loadYanyuProfilesFromFile(const QString &candidate)
+{
+    YanyuGpioProfileList result;
+    result.sourceFile = candidate;
+
+    QSettings settings(candidate, QSettings::IniFormat);
+    const QStringList groups = sortedIniGroups(settings);
+    for (const QString &group : groups) {
+        if (!isNamedRuleGroup(group, QStringLiteral("YanyuGPIO"))) {
+            continue;
+        }
+        settings.beginGroup(group);
+        const QString customName = settings.value(
+                    QStringLiteral("name")).toString().trimmed();
+        const QString baseName = customName.isEmpty()
+                ? namedRuleBaseName(group, QStringLiteral("YanyuGPIO"))
+                : customName;
+
+        YanyuGpioRuntimeConfig profile;
+        profile.id = group;
+        profile.displayName = QStringLiteral("[研域] %1").arg(baseName);
+        profile.nameToken = normalizedToken(baseName);
+        profile.sourceName = baseName;
+
+        QStringList errors;
+        const QString pinsText = settings.value(
+                    QStringLiteral("pins")).toString().trimmed();
+        QString pinsError;
+        if (pinsText.isEmpty()) {
+            errors.append(QStringLiteral("缺少 pins"));
+        } else if (!parsePinList(pinsText, profile.pins, &pinsError)) {
+            errors.append(pinsError);
+        }
+
+        const QString driver = normalizedToken(settings.value(
+                    QStringLiteral("driver"),
+                    QStringLiteral("standard")).toString());
+        if (driver == QStringLiteral("c641")
+                || driver.contains(QStringLiteral("c641"))) {
+            profile.c641 = true;
+        } else if (driver == QStringLiteral("standard")
+                   || driver == QStringLiteral("gpiozip")) {
+            profile.c641 = false;
+        } else {
+            errors.append(QStringLiteral("driver 只能是 standard 或 c641"));
+        }
+        settings.endGroup();
+
+        if (errors.isEmpty()) {
+            profile.configured = true;
+        } else {
+            profile.errorMessage = QStringLiteral("[%1] 配置无效：%2")
+                    .arg(group, errors.join(QStringLiteral("；")));
+        }
+        result.profiles.append(profile);
+    }
+    if (result.profiles.isEmpty()) {
+        result.errorMessage = QStringLiteral(
+                    "%1 中未找到 [1]/[2] 或 [YanyuGPIO_*] 规则")
+                .arg(candidate);
+    }
+    return result;
+}
+
+YanyuGpioProfileList loadYanyuGpioConfig()
+{
+    for (const QString &candidate : yanyuConfigCandidates()) {
+        if (!QFileInfo::exists(candidate)) {
+            continue;
+        }
+        return loadYanyuProfilesFromFile(candidate);
+    }
+    return builtInYanyuProfiles();
+}
+
 } // namespace
 
 const GpioRuntimeConfig &gpioRuntimeConfig()
@@ -406,6 +704,92 @@ const SeavoGpioProfileList &seavoGpioProfiles()
 {
     static const SeavoGpioProfileList config = loadSeavoGpioConfig();
     return config;
+}
+
+const XinchenGpioProfileList &xinchenGpioProfiles()
+{
+    static const XinchenGpioProfileList config = loadXinchenGpioConfig();
+    return config;
+}
+
+const YanyuGpioProfileList &yanyuGpioProfiles()
+{
+    static const YanyuGpioProfileList config = loadYanyuGpioConfig();
+    return config;
+}
+
+QStringList xinchenGpioBoardProfileNames()
+{
+    QStringList names;
+    const XinchenGpioProfileList &config = xinchenGpioProfiles();
+    for (const XinchenGpioRuntimeConfig &profile : config.profiles) {
+        names.append(profile.displayName);
+    }
+    return names;
+}
+
+int xinchenGpioProfileCount()
+{
+    return xinchenGpioProfiles().profiles.size();
+}
+
+QStringList yanyuGpioBoardProfileNames()
+{
+    QStringList names;
+    const YanyuGpioProfileList &config = yanyuGpioProfiles();
+    for (const YanyuGpioRuntimeConfig &profile : config.profiles) {
+        names.append(profile.displayName);
+    }
+    return names;
+}
+
+int yanyuGpioProfileCount()
+{
+    return yanyuGpioProfiles().profiles.size();
+}
+
+int u4282BoardProfileIndex()
+{
+    return yanyuGpioProfileCount();
+}
+
+int sd64122BoardProfileIndex()
+{
+    return yanyuGpioProfileCount() + 1;
+}
+
+int xinchenGpioBoardProfileBaseIndex()
+{
+    return yanyuGpioProfileCount() + 2;
+}
+
+int xinchenCatalogProfileIndex(int profileIndex)
+{
+    if (profileIndex < 0 || profileIndex >= xinchenGpioProfileCount()) {
+        return -1;
+    }
+    return xinchenGpioBoardProfileBaseIndex() + profileIndex;
+}
+
+int xinchenCatalogProfileIndexForToken(const QString &token)
+{
+    const XinchenGpioProfileList &config = xinchenGpioProfiles();
+    for (int index = 0; index < config.profiles.size(); ++index) {
+        const XinchenGpioRuntimeConfig &profile = config.profiles.at(index);
+        const QStringList identifiers = QStringList()
+                << normalizedToken(profile.id)
+                << profile.nameToken;
+        for (const QString &id : identifiers) {
+            if (id.isEmpty()) {
+                continue;
+            }
+            if (token == QStringLiteral("xinchen") + id
+                    || token == QStringLiteral("xinchengpio") + id) {
+                return xinchenCatalogProfileIndex(index);
+            }
+        }
+    }
+    return -1;
 }
 
 QStringList seavoGpioBoardProfileNames()
@@ -425,7 +809,7 @@ int seavoBoardProfileCount()
 
 int seavoBoardProfileBaseIndex()
 {
-    return 7 + xinchenProfileCount();
+    return xinchenGpioBoardProfileBaseIndex() + xinchenGpioProfileCount();
 }
 
 int seavoCatalogProfileIndex(int profileIndex)
