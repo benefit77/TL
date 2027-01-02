@@ -370,24 +370,39 @@ jobs:
         run: |
           set -euo pipefail
           find release-assets -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
+          {
+            echo '## Release assets'
+            echo '```text'
+            find release-assets -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          echo "Repository: $GH_REPO"
+          echo "Tag: $GITHUB_REF_NAME"
+          gh --version
           mapfile -t files < <(
             find release-assets -maxdepth 1 -type f \
               \( -name '*.tar.gz' -o -name '*.zip' \) -print | sort
           )
+          printf '%s\n' "${files[@]}"
           if [[ "${#files[@]}" -ne 4 ]]; then
-            echo "错误：Release 应包含 4 个压缩包，实际为 ${#files[@]} 个" >&2
+            message="Release 应包含 4 个压缩包，实际为 ${#files[@]} 个"
+            echo "::error title=Release assets missing::${message}"
+            echo "$message" >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+          if gh release view "$GITHUB_REF_NAME" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" \
+              --repo "$GH_REPO" --clobber
           else
             gh release create "$GITHUB_REF_NAME" "${files[@]}" \
+              --repo "$GH_REPO" \
               --title "COM and CAN Test ${GITHUB_REF_NAME}" \
               --generate-notes
           fi
