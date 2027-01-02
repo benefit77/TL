@@ -8,7 +8,9 @@ can/
 ├── linux/
 │   ├── cx/libcontrolcan.so      # 创芯 CX_USBCAN
 │   ├── zy/libusbcan.so          # 致远 ZY_USBCAN
-│   └── tl/libucan2.so            # 同星 TL-MCANFD
+│   └── tl/
+│       ├── libucan2.so
+│       └── libucan2_dev2.so
 └── windows/
     ├── cx/ControlCAN.dll         # 创芯 CX_USBCAN，64 位
     ├── zy/ControlCAN.dll         # 致远 ZY_USBCAN，64 位
@@ -21,4 +23,6 @@ can/
 - Windows DLL 会放进 `can/windows` 目录，程序优先从该目录加载。
 - 旧版项目根目录下的 `cx/`、`zy/`、`libucan2/` 部署方式仍然兼容。
 
-厂商库属于外部二进制依赖，本仓库不包含它们，也不会用空文件代替。
+当前仓库已经包含 `COM_NET_CAN_TEST_Linux.zip` 中的四个 Linux x86_64 CAN
+库。Windows 厂商 DLL 仍按实际设备按需补充；缺失时打包脚本会保留说明文件，
+不会用空文件冒充厂商库。

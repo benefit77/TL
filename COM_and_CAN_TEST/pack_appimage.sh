@@ -64,10 +64,26 @@ fi
 library_path="$library_path:$appdir/usr/bin/cx:$appdir/usr/bin/zy:$appdir/usr/bin/libucan2:$appdir/usr/bin/u4282:$appdir/usr/bin/sd64122:$appdir/usr/bin/seavo"
 export LD_LIBRARY_PATH="$library_path${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 HOOK_EOF
-if [ -f "cx/libcontrolcan.so" ]; then cp "cx/libcontrolcan.so" "$APPDIR/usr/bin/cx/"; fi
-if [ -f "zy/libusbcan.so" ]; then cp "zy/libusbcan.so" "$APPDIR/usr/bin/zy/"; fi
-if [ -f "libucan2/libucan2.so" ]; then cp "libucan2/libucan2.so" "$APPDIR/usr/bin/libucan2/"; fi
-if [ -f "libucan2/libucan2_dev2.so" ]; then cp "libucan2/libucan2_dev2.so" "$APPDIR/usr/bin/libucan2/"; fi
+if [ -f "can/linux/cx/libcontrolcan.so" ]; then
+    cp "can/linux/cx/libcontrolcan.so" "$APPDIR/usr/bin/cx/"
+elif [ -f "cx/libcontrolcan.so" ]; then
+    cp "cx/libcontrolcan.so" "$APPDIR/usr/bin/cx/"
+fi
+if [ -f "can/linux/zy/libusbcan.so" ]; then
+    cp "can/linux/zy/libusbcan.so" "$APPDIR/usr/bin/zy/"
+elif [ -f "zy/libusbcan.so" ]; then
+    cp "zy/libusbcan.so" "$APPDIR/usr/bin/zy/"
+fi
+if [ -f "can/linux/tl/libucan2.so" ]; then
+    cp "can/linux/tl/libucan2.so" "$APPDIR/usr/bin/libucan2/"
+elif [ -f "libucan2/libucan2.so" ]; then
+    cp "libucan2/libucan2.so" "$APPDIR/usr/bin/libucan2/"
+fi
+if [ -f "can/linux/tl/libucan2_dev2.so" ]; then
+    cp "can/linux/tl/libucan2_dev2.so" "$APPDIR/usr/bin/libucan2/"
+elif [ -f "libucan2/libucan2_dev2.so" ]; then
+    cp "libucan2/libucan2_dev2.so" "$APPDIR/usr/bin/libucan2/"
+fi
 if [ -f "../U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so" ]; then
     cp "../U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so" "$APPDIR/usr/bin/u4282/"
     cp "../U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so" "$APPDIR/usr/bin/sd64122/"

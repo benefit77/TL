@@ -57,17 +57,38 @@ cp "$SCRIPT_DIR/YanyuGPIO.ini" "$APPDIR/usr/bin/"
 
 # ---- 4. 复制 CAN 动态库 ----
 echo "[4/7] 复制 CAN 动态库..."
-if [ -f "$SCRIPT_DIR/cx/libcontrolcan.so" ]; then
-    cp "$SCRIPT_DIR/cx/libcontrolcan.so" "$APPDIR/usr/lib/"
+if [ -f "$SCRIPT_DIR/can/linux/cx/libcontrolcan.so" ]; then
+    mkdir -p "$APPDIR/usr/bin/cx"
+    cp "$SCRIPT_DIR/can/linux/cx/libcontrolcan.so" "$APPDIR/usr/bin/cx/"
+    echo "    ✓ libcontrolcan.so"
+elif [ -f "$SCRIPT_DIR/cx/libcontrolcan.so" ]; then
+    mkdir -p "$APPDIR/usr/bin/cx"
+    cp "$SCRIPT_DIR/cx/libcontrolcan.so" "$APPDIR/usr/bin/cx/"
     echo "    ✓ libcontrolcan.so"
 fi
-if [ -f "$SCRIPT_DIR/zy/libusbcan.so" ]; then
-    cp "$SCRIPT_DIR/zy/libusbcan.so" "$APPDIR/usr/lib/"
+if [ -f "$SCRIPT_DIR/can/linux/zy/libusbcan.so" ]; then
+    mkdir -p "$APPDIR/usr/bin/zy"
+    cp "$SCRIPT_DIR/can/linux/zy/libusbcan.so" "$APPDIR/usr/bin/zy/"
+    echo "    ✓ libusbcan.so"
+elif [ -f "$SCRIPT_DIR/zy/libusbcan.so" ]; then
+    mkdir -p "$APPDIR/usr/bin/zy"
+    cp "$SCRIPT_DIR/zy/libusbcan.so" "$APPDIR/usr/bin/zy/"
     echo "    ✓ libusbcan.so"
 fi
-if [ -f "$SCRIPT_DIR/libucan2/libucan2.so" ]; then
-    cp "$SCRIPT_DIR/libucan2/libucan2.so" "$APPDIR/usr/lib/"
-    echo "    ✓ libucan2.so"
+if [ -f "$SCRIPT_DIR/can/linux/tl/libucan2.so" ]; then
+    mkdir -p "$APPDIR/usr/bin/libucan2"
+    cp "$SCRIPT_DIR/can/linux/tl/libucan2.so" "$APPDIR/usr/bin/libucan2/"
+    if [ -f "$SCRIPT_DIR/can/linux/tl/libucan2_dev2.so" ]; then
+        cp "$SCRIPT_DIR/can/linux/tl/libucan2_dev2.so" "$APPDIR/usr/bin/libucan2/"
+    fi
+    echo "    ✓ libucan2.so / libucan2_dev2.so"
+elif [ -f "$SCRIPT_DIR/libucan2/libucan2.so" ]; then
+    mkdir -p "$APPDIR/usr/bin/libucan2"
+    cp "$SCRIPT_DIR/libucan2/libucan2.so" "$APPDIR/usr/bin/libucan2/"
+    if [ -f "$SCRIPT_DIR/libucan2/libucan2_dev2.so" ]; then
+        cp "$SCRIPT_DIR/libucan2/libucan2_dev2.so" "$APPDIR/usr/bin/libucan2/"
+    fi
+    echo "    ✓ libucan2.so / libucan2_dev2.so"
 fi
 if [ -f "$SCRIPT_DIR/../U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so" ]; then
     mkdir -p "$APPDIR/usr/bin/u4282"
