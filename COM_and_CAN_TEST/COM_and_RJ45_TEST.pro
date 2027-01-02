@@ -25,7 +25,10 @@ SOURCES += \
     libucan2/LibUcan2Loader.cpp \
     seavo/seavogpiowdtbackend.cpp \
     sd64122/sd64122detector.cpp \
-    sd64122/sd64122gpiowdtbackend.cpp
+    sd64122/sd64122gpiowdtbackend.cpp \
+    u4282/tca9554.cpp \
+    u4282/u4282detector.cpp \
+    u4282/u4282gpiowdtbackend.cpp
 
 HEADERS += \
     cx/ChuangXinCan.h \
@@ -39,6 +42,9 @@ HEADERS += \
     seavo/seavogpiowdtbackend.h \
     sd64122/sd64122detector.h \
     sd64122/sd64122gpiowdtbackend.h \
+    u4282/tca9554.h \
+    u4282/u4282detector.h \
+    u4282/u4282gpiowdtbackend.h \
     libucan2/api.h \
     libucan2/LibUcan2Loader.h \
     libpathhelper.h \

@@ -1,7 +1,7 @@
 # SvApiLib 共享厂商库
 
-`svapilib` 存放 SD64122 12V 电源控制和信步自定义 GPIO 共用的 Seavo
-`SvApiLib` 厂商运行库。
+`svapilib` 存放 U4282 TCA9554 GPIO、SD64122 12V 电源控制和信步自定义
+GPIO 共用的 Seavo `SvApiLib` 厂商运行库。
 
 ```text
 svapilib/

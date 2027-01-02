@@ -48,8 +48,9 @@ Request 时会生成以下制品：
   包含 Qt 运行库、Qt 插件、libusb、配置文件、GPIO 驱动源码和
   `can/arm64/tl` 同星 CAN 库。
 
-Linux 包会在 `svapilib/linux/libSvApi.so` 放置 SD64122 的 12V 电源控制和
-信步自定义 GPIO 共用的 Seavo 厂商库，AppImage 内部也会内置同一份库。
+Linux 包会在 `svapilib/linux/libSvApi.so` 放置 U4282 TCA9554 GPIO、
+SD64122 的 12V 电源控制和信步自定义 GPIO 共用的 Seavo 厂商库，AppImage
+内部也会内置同一份库。
 Windows 包会在程序根目录和 `svapilib/windows` 放入
 `SvApiLibx64.dll`、`SvIoCtrlx64.sys`、`SvIoCtrl.sys`。
 
@@ -260,12 +261,14 @@ Linux 下满足以下任一条件时显示：
 - 检测到 `/dev/hzx_gpio`。
 - 检测到芯辰驱动节点 `/dev/xc_gpio`，或 BIOS/DMI 型号匹配芯辰主板列表。
 - 在程序目录或系统模块目录找到 `sio_gpio.ko`。
+- BIOS/DMI 主板型号包含 `U4282`，此时自动使用 TCA9554 GPIO 后端。
 - BIOS/DMI 主板型号匹配 `SD64122`，此时使用双路 12V 电源后端。
 
 Windows 下默认只为已支持的 `(C19,C43,C58,C81)`、`C110`、`C365`、
 `TL670`、`C641` 研域主板和芯辰主板显示；BIOS/SMBIOS 识别到 `SD64122`
-时自动选择双路 12V 电源控制，设置 `windows_profile=seavo` 时显示信步规则。
-主板下拉框中的研域、芯辰、信步规则均为动态读取：
+时自动选择双路 12V 电源控制，识别到 `U4282` 时自动切换到 TCA9554 GPIO
+后端，设置 `windows_profile=seavo` 时显示信步规则。主板下拉框中的研域、
+芯辰、信步规则均为动态读取：
 
 - `YanyuGPIO.ini`：`[研域] C19/C110/C365/TL670/C641`
 - `XinchenGPIO.ini`：`[芯辰] ...`，通过 `project_id` 指定 `PROJECT_IDENT`
@@ -290,7 +293,7 @@ Windows 下默认只为已支持的 `(C19,C43,C58,C81)`、`C110`、`C365`、
 mode=auto
 
 # Windows 型号识别兜底：
-# c19_c43_c58_c81 / c110 / c365 / tl670 / c641 / sd64122
+# c19_c43_c58_c81 / c110 / c365 / tl670 / c641 / u4282 / sd64122
 # xinchen:ITX19D 等芯辰 37 个型号 / seavo / auto
 windows_profile=auto
 ```
@@ -298,6 +301,7 @@ windows_profile=auto
 也可以使用环境变量 `COM_CAN_TEST_CONFIG=/path/to/file.ini` 指定其他配置文件。
 优先级从高到低为：命令行参数、环境变量、配置文件、自动硬件检测。
 在 Windows 界面中直接选择主板型号即可切换对应后端，例如选择
+`U4282 (TCA9554 @ 0x40)` 使用 TCA9554，选择
 `SD64122 (USB/RS232 12V)` 使用 I/O `0xA06`，选择 `[芯辰] ...` 使用芯辰
 `libIoPort` SDK。
 
@@ -372,7 +376,14 @@ Windows 后端使用项目内的 `libsiogpio` 和 WinRing0。Windows 构建会�
 程序退出时会关闭 WinRing0 设备句柄、停止并删除其临时内核驱动服务，释放
 `WinRing0*.sys`，不会继续占用原项目目录中的驱动文件。
 
-SD64122 后端通过 Seavo `SvApiLib` 访问 I/O 端口 `0xA06`：
+U4282 后端通过信步 `SvApiLib` 访问 SMBus 地址 `0x40` 上的 TCA9554：
+
+- DI1..DI4 对应 bit 7..4，只读并每 200 ms 刷新。
+- DO1..DO4 对应 bit 3..0，点击即可翻转输出。
+- Linux 必须以 root/sudo 运行，Windows 必须以管理员身份运行并安装厂商驱动。
+- U4282 没有独立看门狗通道，因此看门狗区域会自动隐藏。
+
+SD64122 后端复用同一个 Seavo `SvApiLib` 访问 I/O 端口 `0xA06`：
 
 - bit 0：USB +12V 开关。
 - bit 1：RS232 +12V 开关。
@@ -390,6 +401,7 @@ SD64122 后端通过 Seavo `SvApiLib` 访问 I/O 端口 `0xA06`：
 - 芯辰和 WinRing0 不会同时初始化；切换主板型号时会先关闭旧后端。
 
 详细说明见 [gpiowdt/README.md](gpiowdt/README.md)。
+U4282 接入与配置说明见 [u4282/README.md](u4282/README.md)。
 SD64122 接入说明见 [sd64122/README.md](sd64122/README.md)。
 信步通用配置说明见 [seavo/README.md](seavo/README.md)。
 

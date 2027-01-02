@@ -1,8 +1,8 @@
 # GPIO / 看门狗集成模块
 
 本目录是集成到 `COM_and_CAN_TEST` 中的 GPIO/看门狗测试模块，提供 Linux 和
-Windows 两套硬件后端；同时集成了芯辰 `libIoPort` SDK、SD64122 12V 电源和
-信步 I/O 后端。主程序会在串口测试区域右侧显示该面板。
+Windows 两套硬件后端；同时集成了芯辰 `libIoPort` SDK、U4282 TCA9554、
+SD64122 12V 电源和信步 I/O 后端。主程序会在串口测试区域右侧显示该面板。
 
 ## 平台实现
 
@@ -43,6 +43,7 @@ Windows 版本提供以下主板引脚配置：
 - `C365`
 - `TL670`
 - `C641 (GPIO1)`
+- `U4282 (TCA9554 @ 0x40)`（切换后使用独立 TCA9554/SMBus 后端）
 - `SD64122 (USB/RS232 12V)`（切换后使用 Seavo I/O 12V 电源后端）
 - `[芯辰] ITX19D` 等 37 个 `PROJECT_IDENT` 型号（使用芯辰 SDK）
 - 数字 section 定义的全部 `[信步] ...` 自定义规则
@@ -133,7 +134,8 @@ Windows 构建会自动把以下文件复制到可执行文件目录：
 - `linuxgpiowdtbackend.*`：Linux `/dev/hzx_gpio`、`/dev/xc_gpio` 和 watchdog 后端。
 - `windowsgpiowdtbackend.*`：Windows WinRing0/libsiogpio 与芯辰 SDK 后端。
 - `xinchenprofiles.*`：芯辰 37 个 `PROJECT_IDENT` 型号定义和 DMI 识别。
-- `../svapilib/`：SD64122 与信步 GPIO 共用的 Seavo 厂商运行库。
+- `../u4282/`：U4282 TCA9554 后端及 SMBus 厂商库加载。
+- `../svapilib/`：U4282、SD64122 与信步 GPIO 共用的 Seavo 厂商运行库。
 - `third_party/libsiogpio/`：集成到主项目的 source-xl 底层库。
 - `third_party/winring0/`：集成到主项目的 WinRing0 驱动。
 - `third_party/xinchen/`：芯辰 DLL、驱动、VC++ Runtime 安装程序和 Linux 驱动源码。

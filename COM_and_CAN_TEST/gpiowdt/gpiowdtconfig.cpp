@@ -37,6 +37,9 @@ int parseBoardProfile(const QString &value)
         return seavoCustomBoardProfileIndex();
     }
 
+    if (token.contains(QStringLiteral("u4282"))) {
+        return u4282BoardProfileIndex();
+    }
     if (token.contains(QStringLiteral("sd64122"))) {
         return sd64122BoardProfileIndex();
     }
@@ -45,6 +48,9 @@ int parseBoardProfile(const QString &value)
     const int numericProfile = token.toInt(&numericToken);
     if (numericToken) {
         if (numericProfile >= 0 && numericProfile < yanyuGpioProfileCount()) {
+            return numericProfile;
+        }
+        if (numericProfile == u4282BoardProfileIndex()) {
             return numericProfile;
         }
         if (numericProfile == sd64122BoardProfileIndex()) {
@@ -742,14 +748,19 @@ int yanyuGpioProfileCount()
     return yanyuGpioProfiles().profiles.size();
 }
 
-int sd64122BoardProfileIndex()
+int u4282BoardProfileIndex()
 {
     return yanyuGpioProfileCount();
 }
 
-int xinchenGpioBoardProfileBaseIndex()
+int sd64122BoardProfileIndex()
 {
     return yanyuGpioProfileCount() + 1;
+}
+
+int xinchenGpioBoardProfileBaseIndex()
+{
+    return yanyuGpioProfileCount() + 2;
 }
 
 int xinchenCatalogProfileIndex(int profileIndex)
