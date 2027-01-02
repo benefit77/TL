@@ -37,11 +37,13 @@ if [[ -z "$GCC_PATH" || ! -f "$GCC_PATH" ]]; then
 fi
 
 TOOLCHAIN_BIN="$(dirname "$GCC_PATH")"
+TOOLCHAIN_PREFIX="$(dirname "$TOOLCHAIN_BIN")"
 OBJDUMP_PATH="$(dirname "$GCC_PATH")/objdump.exe"
 STRIP_PATH="$(dirname "$GCC_PATH")/strip.exe"
 test -f "$OBJDUMP_PATH"
 test -f "$STRIP_PATH"
 chmod +x "$TOOLCHAIN_BIN"/*.exe 2>/dev/null || true
+export PATH="$TOOLCHAIN_BIN:$TOOLCHAIN_PREFIX/i686-w64-mingw32/bin:$PATH"
 
 rm -rf "$BUILD_ROOT"
 mkdir -p "$BUILD_ROOT"
