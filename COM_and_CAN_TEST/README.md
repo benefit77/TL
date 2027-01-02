@@ -45,10 +45,11 @@ Request 时会生成以下制品：
   `can/windows` 厂商 DLL 目录。
 
 Linux 包会在 `u4282/linux/libSvApi.so` 和
-`sd64122/linux/libSvApi.so` 各放一份 Seavo 厂商库。Windows 包会在程序
-根目录、`u4282/windows` 和 `sd64122/windows` 放入
+`sd64122/linux/libSvApi.so`、`seavo/linux/libSvApi.so` 各放一份 Seavo
+厂商库。Windows 包会在程序根目录、`u4282/windows`、`sd64122/windows`
+和 `seavo/windows` 放入
 `SvApiLibx64.dll`、`SvIoCtrlx64.sys`、`SvIoCtrl.sys`，分别供 U4282 的
-TCA9554 GPIO 和 SD64122 的 12V 电源控制使用。
+TCA9554 GPIO、SD64122 的 12V 电源控制和信步自定义 GPIO 使用。
 
 Linux 包的 `xinchen/linux-driver` 包含芯辰 `/dev/xc_gpio` 驱动源码；Windows
 包在程序根目录和 `xinchen/windows` 包含芯辰 `libIoPort`、`Wbhwdoct`、
@@ -252,7 +253,8 @@ Windows 下会读取 BIOS/SMBIOS 主板型号，只对已支持的
 `(C19,C43,C58,C81)`、`C110`、`C365`、`TL670`、`C641` 主板显示；识别到
 `U4282` 时自动切换到 TCA9554 GPIO 后端，识别到芯辰型号名时自动选择对应
 芯辰配置。主板下拉框会列出原有五组配置、`U4282`、`SD64122`，以及芯辰
-`PROJECT_IDENT` 中的全部 37 个 `[芯辰] ...` 型号，可直接手动切换。
+`PROJECT_IDENT` 中的全部 37 个 `[芯辰] ...` 型号和
+`[信步] 自定义 I/O GPIO`，可直接手动切换。
 其他主板默认隐藏，不会初始化 WinRing0。
 
 不满足条件时，GUI 会隐藏右侧面板，TUI 会隐藏 GPIO 菜单。可以使用
@@ -272,7 +274,7 @@ mode=auto
 
 # Windows 型号识别兜底：
 # c19_c43_c58_c81 / c110 / c365 / tl670 / c641 / u4282 / sd64122
-# xinchen:ITX19D 等芯辰 37 个型号 / auto
+# xinchen:ITX19D 等芯辰 37 个型号 / seavo / auto
 windows_profile=auto
 ```
 
@@ -282,6 +284,24 @@ windows_profile=auto
 `U4282 (TCA9554 @ 0x40)` 使用 TCA9554，选择
 `SD64122 (USB/RS232 12V)` 使用 I/O `0xA06`，选择 `[芯辰] ...` 使用芯辰
 `libIoPort` SDK。
+
+信步主板可以直接修改 `[SeavoGPIO]`，每个通道填写 `端口:bit`：
+
+```ini
+[SeavoGPIO]
+out1=0xA06:2
+out2=0xA06:3
+out3=0xA06:4
+out4=0xA07:0
+in1=0xA07:6
+in2=0xA07:7
+in3=0xA06:0
+in4=0xA06:1
+```
+
+Windows 下拉框选择 `[信步] 自定义 I/O GPIO` 使用该映射；Linux 或需要
+启动时自动选择可设置 `windows_profile=seavo`。完整示例见
+[seavo/README.md](seavo/README.md)。
 
 支持该功能时，串口测试区域右侧会显示独立的“GPIO / 看门狗控制”面板，包含：
 
@@ -327,6 +347,7 @@ SD64122 后端复用同一个 Seavo `SvApiLib` 访问 I/O 端口 `0xA06`：
 详细说明见 [gpiowdt/README.md](gpiowdt/README.md)。
 U4282 接入与配置说明见 [u4282/README.md](u4282/README.md)。
 SD64122 接入说明见 [sd64122/README.md](sd64122/README.md)。
+信步通用配置说明见 [seavo/README.md](seavo/README.md)。
 
 ---
 

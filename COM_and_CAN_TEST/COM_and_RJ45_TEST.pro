@@ -23,6 +23,7 @@ SOURCES += \
     gpiowdt/gpiowdtwindow.cpp \
     gpiowdt/xinchenprofiles.cpp \
     libucan2/LibUcan2Loader.cpp \
+    seavo/seavogpiowdtbackend.cpp \
     sd64122/sd64122detector.cpp \
     sd64122/sd64122gpiowdtbackend.cpp \
     u4282/tca9554.cpp \
@@ -38,6 +39,7 @@ HEADERS += \
     gpiowdt/gpiowdtwindow.h \
     gpiowdt/xinchenprofiles.h \
     terminalapp.h \
+    seavo/seavogpiowdtbackend.h \
     sd64122/sd64122detector.h \
     sd64122/sd64122gpiowdtbackend.h \
     u4282/tca9554.h \

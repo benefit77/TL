@@ -68,11 +68,14 @@ fi
 if [ -f "$SCRIPT_DIR/../U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so" ]; then
     mkdir -p "$APPDIR/usr/bin/u4282"
     mkdir -p "$APPDIR/usr/bin/sd64122"
+    mkdir -p "$APPDIR/usr/bin/seavo"
     cp "$SCRIPT_DIR/../U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so" \
         "$APPDIR/usr/bin/u4282/"
     cp "$SCRIPT_DIR/../U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so" \
         "$APPDIR/usr/bin/sd64122/"
-    echo "    ✓ U4282/SD64122 libSvApi.so"
+    cp "$SCRIPT_DIR/../U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so" \
+        "$APPDIR/usr/bin/seavo/"
+    echo "    ✓ U4282/SD64122/Seavo libSvApi.so"
 fi
 
 # ---- 5. 复制 Qt 依赖库 ----
@@ -252,10 +255,10 @@ export QT_QPA_PLATFORM_PLUGIN_PATH="$SELF_DIR/usr/plugins"
 export QT_PLUGIN_PATH="$SELF_DIR/usr/plugins"
 
 # 设置库路径
-LIBRARY_PATH="$SELF_DIR/usr/lib:$SELF_DIR/usr/bin:$SELF_DIR/usr/bin/u4282:$SELF_DIR/usr/bin/sd64122"
+LIBRARY_PATH="$SELF_DIR/usr/lib:$SELF_DIR/usr/bin:$SELF_DIR/usr/bin/u4282:$SELF_DIR/usr/bin/sd64122:$SELF_DIR/usr/bin/seavo"
 if [ -n "${APPIMAGE:-}" ]; then
     APPIMAGE_DIR="$(dirname "$APPIMAGE")"
-    LIBRARY_PATH="$APPIMAGE_DIR:$APPIMAGE_DIR/cx:$APPIMAGE_DIR/zy:$APPIMAGE_DIR/libucan2:$APPIMAGE_DIR/can/linux/cx:$APPIMAGE_DIR/can/linux/zy:$APPIMAGE_DIR/can/linux/tl:$APPIMAGE_DIR/u4282:$APPIMAGE_DIR/u4282/linux:$APPIMAGE_DIR/sd64122:$APPIMAGE_DIR/sd64122/linux:$LIBRARY_PATH"
+    LIBRARY_PATH="$APPIMAGE_DIR:$APPIMAGE_DIR/cx:$APPIMAGE_DIR/zy:$APPIMAGE_DIR/libucan2:$APPIMAGE_DIR/can/linux/cx:$APPIMAGE_DIR/can/linux/zy:$APPIMAGE_DIR/can/linux/tl:$APPIMAGE_DIR/u4282:$APPIMAGE_DIR/u4282/linux:$APPIMAGE_DIR/sd64122:$APPIMAGE_DIR/sd64122/linux:$APPIMAGE_DIR/seavo:$APPIMAGE_DIR/seavo/linux:$LIBRARY_PATH"
 fi
 export LD_LIBRARY_PATH="$LIBRARY_PATH${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 

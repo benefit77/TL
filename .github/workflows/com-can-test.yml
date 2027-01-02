@@ -87,6 +87,7 @@ jobs:
             "${PACKAGE_ROOT}/can/linux/tl" \
             "${PACKAGE_ROOT}/u4282/linux" \
             "${PACKAGE_ROOT}/sd64122/linux" \
+            "${PACKAGE_ROOT}/seavo/linux" \
             "${PACKAGE_ROOT}/xinchen"
 
           cp dist/centos7/COM_and_RJ45_TEST-linux-x86_64.AppImage "${PACKAGE_ROOT}/"
@@ -100,6 +101,9 @@ jobs:
             "${PACKAGE_ROOT}/u4282/linux/"
           cp U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so \
             "${PACKAGE_ROOT}/sd64122/linux/"
+          cp COM_and_CAN_TEST/seavo/README.md "${PACKAGE_ROOT}/seavo/"
+          cp U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so \
+            "${PACKAGE_ROOT}/seavo/linux/"
           cp COM_and_CAN_TEST/gpiowdt/third_party/xinchen/README.md \
             "${PACKAGE_ROOT}/xinchen/"
           cp -a COM_and_CAN_TEST/gpiowdt/third_party/xinchen/linux-driver \
@@ -184,6 +188,7 @@ jobs:
             dist/windows/can/windows/tl \
             dist/windows/u4282/windows \
             dist/windows/sd64122/windows \
+            dist/windows/seavo/windows \
             dist/windows/xinchen/windows
           cp build/windows/COM_and_RJ45_TEST.exe dist/windows/
           cp COM_and_CAN_TEST/COM_and_CAN_TEST.ini dist/windows/
@@ -202,6 +207,7 @@ jobs:
           cp COM_and_CAN_TEST/can/windows/README.md dist/windows/can/windows/README.md
           cp COM_and_CAN_TEST/u4282/README.md dist/windows/u4282/README.md
           cp COM_and_CAN_TEST/sd64122/README.md dist/windows/sd64122/README.md
+          cp COM_and_CAN_TEST/seavo/README.md dist/windows/seavo/README.md
           cp COM_and_CAN_TEST/u4282/windows/SvApiLibx64.dll dist/windows/
           cp COM_and_CAN_TEST/u4282/windows/SvIoCtrlx64.sys dist/windows/
           cp COM_and_CAN_TEST/u4282/windows/SvIoCtrl.sys dist/windows/
@@ -209,6 +215,8 @@ jobs:
             dist/windows/u4282/windows/
           cp -a COM_and_CAN_TEST/u4282/windows/. \
             dist/windows/sd64122/windows/
+          cp -a COM_and_CAN_TEST/u4282/windows/. \
+            dist/windows/seavo/windows/
           for xinchen_file in \
             libIoPortx64.dll \
             libIoPortx86.dll \

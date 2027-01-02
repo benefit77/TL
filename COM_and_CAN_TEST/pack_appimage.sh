@@ -48,15 +48,16 @@ mkdir -p "$APPDIR/usr/bin/zy"
 mkdir -p "$APPDIR/usr/bin/libucan2"
 mkdir -p "$APPDIR/usr/bin/u4282"
 mkdir -p "$APPDIR/usr/bin/sd64122"
+mkdir -p "$APPDIR/usr/bin/seavo"
 mkdir -p "$APPDIR/apprun-hooks"
 cat > "$APPDIR/apprun-hooks/10-external-libraries.sh" <<'HOOK_EOF'
 appdir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 library_path="$appdir/usr/lib"
 if [ -n "${APPIMAGE:-}" ]; then
     appimage_dir="$(dirname "$APPIMAGE")"
-    library_path="$appimage_dir:$appimage_dir/cx:$appimage_dir/zy:$appimage_dir/libucan2:$appimage_dir/can/linux/cx:$appimage_dir/can/linux/zy:$appimage_dir/can/linux/tl:$appimage_dir/u4282:$appimage_dir/u4282/linux:$appimage_dir/sd64122:$appimage_dir/sd64122/linux:$library_path"
+    library_path="$appimage_dir:$appimage_dir/cx:$appimage_dir/zy:$appimage_dir/libucan2:$appimage_dir/can/linux/cx:$appimage_dir/can/linux/zy:$appimage_dir/can/linux/tl:$appimage_dir/u4282:$appimage_dir/u4282/linux:$appimage_dir/sd64122:$appimage_dir/sd64122/linux:$appimage_dir/seavo:$appimage_dir/seavo/linux:$library_path"
 fi
-library_path="$library_path:$appdir/usr/bin/cx:$appdir/usr/bin/zy:$appdir/usr/bin/libucan2:$appdir/usr/bin/u4282:$appdir/usr/bin/sd64122"
+library_path="$library_path:$appdir/usr/bin/cx:$appdir/usr/bin/zy:$appdir/usr/bin/libucan2:$appdir/usr/bin/u4282:$appdir/usr/bin/sd64122:$appdir/usr/bin/seavo"
 export LD_LIBRARY_PATH="$library_path${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 HOOK_EOF
 if [ -f "cx/libcontrolcan.so" ]; then cp "cx/libcontrolcan.so" "$APPDIR/usr/bin/cx/"; fi
@@ -66,6 +67,7 @@ if [ -f "libucan2/libucan2_dev2.so" ]; then cp "libucan2/libucan2_dev2.so" "$APP
 if [ -f "../U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so" ]; then
     cp "../U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so" "$APPDIR/usr/bin/u4282/"
     cp "../U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so" "$APPDIR/usr/bin/sd64122/"
+    cp "../U4282/TCA_GPIO_RW/TCA_GPIO_RW/libSvApi.so" "$APPDIR/usr/bin/seavo/"
 fi
 
 # 创建 .desktop 文件（AppImage 必需）

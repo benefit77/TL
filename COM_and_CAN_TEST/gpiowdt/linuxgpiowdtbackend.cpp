@@ -5,6 +5,7 @@
 #include "u4282/u4282gpiowdtbackend.h"
 #include "sd64122/sd64122detector.h"
 #include "sd64122/sd64122gpiowdtbackend.h"
+#include "seavo/seavogpiowdtbackend.h"
 #include "gpiowdtmachine.h"
 #include "xinchenprofiles.h"
 
@@ -511,6 +512,9 @@ QStringList availableGpioBoardProfiles()
     if (isSd64122Machine()) {
         return QStringList() << sd64122BoardProfileName();
     }
+    if (isSeavoGpioSelected()) {
+        return QStringList() << seavoCustomGpioBoardProfileName();
+    }
     return QStringList()
             << (defaultLinuxGpioProfile() == 1
                 ? QStringLiteral("[芯辰] /dev/xc_gpio（无看门狗）")
@@ -533,6 +537,9 @@ std::unique_ptr<GpioWdtBackend> createGpioWdtBackendForProfile(int profileIndex)
     if (isSd64122Machine()) {
         return createSd64122GpioWdtBackend();
     }
+    if (isSeavoGpioSelected()) {
+        return createSeavoGpioWdtBackend();
+    }
     LinuxGpioWdtBackend *backend = new LinuxGpioWdtBackend();
     backend->setBoardProfile(defaultLinuxGpioProfile());
     return std::unique_ptr<GpioWdtBackend>(backend);
@@ -542,6 +549,7 @@ bool isGpioWdtHardwareAvailable()
 {
     return isU4282GpioMachine()
             || isSd64122Machine()
+            || isSeavoGpioSelected()
             || QFileInfo::exists(QString::fromLatin1(kHzxGpioDevice))
             || QFileInfo::exists(QString::fromLatin1(kXinchenGpioDevice))
             || xinchenLinuxBoardDetected()
