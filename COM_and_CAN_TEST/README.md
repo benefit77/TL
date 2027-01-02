@@ -44,9 +44,14 @@ Request 时会生成以下制品：
 - `COM_and_RJ45_TEST-windows-x64`：使用 Qt 5.15.2 MinGW 64 位构建，包含
   `windeployqt` 生成的运行时、主配置、三个厂商 GPIO 配置、WinRing0 驱动
   和 `can/windows` 厂商 DLL 目录。
-- `COM_and_RJ45_TEST-linux-aarch64`：Ubuntu 20.04 ARM64 构建的便携压缩包，
+- `COM_and_RJ45_TEST-linux-aarch64`：Ubuntu 18.04 ARM64 构建的便携压缩包，
   包含 Qt 运行库、Qt 插件、libusb、配置文件、GPIO 驱动源码和
-  `can/arm64/tl` 同星 CAN 库。
+  `can/arm64/tl` 同星 CAN 库，并在 Ubuntu 18.04、20.04 ARM64 中验证。
+- `COM_and_RJ45_TEST-windows-xp`：原生 Win32 32 位串口测试版，PE 子系统
+  版本为 Windows XP 5.1，不需要 Qt 或 VC++ 运行库；只保留串口测试。
+
+推送 `v*` 标签时，工作流会在全部构建和兼容性验证通过后，自动创建 GitHub
+Release 并上传四个发布压缩包。
 
 Linux 包会在 `svapilib/linux/libSvApi.so` 放置 U4282 TCA9554 GPIO、
 SD64122 的 12V 电源控制和信步自定义 GPIO 共用的 Seavo 厂商库，AppImage
@@ -61,9 +66,11 @@ Linux 包的 `xinchen/linux-driver` 包含芯辰 `/dev/xc_gpio` 驱动源码；W
 最低构建基线：
 
 ```text
-Ubuntu 20.04 / Qt 5.12
+Ubuntu 18.04 ARM64 / Qt 5.9
+Ubuntu 20.04 x86_64 / Qt 5.12
 CentOS 7.9 / Qt 5.9
 Windows x64 / Qt 5.15 MinGW
+Windows XP x86 / MinGW 4.9.2 原生 Win32
 ```
 
 Linux 只发布一个 AppImage。它使用 CentOS 7.9 的旧 glibc 环境构建，
@@ -84,8 +91,13 @@ cd COM_and_RJ45_TEST-linux-aarch64
 ./run.sh --tui
 ```
 
-ARM64 包以 Ubuntu 20.04 ARM64 为最低运行基线。厂家资料只提供同星 ARM64
-驱动库；创芯、致远 ARM64 库需要后续补入 `can/arm64/cx`、`can/arm64/zy`。
+ARM64 包以 Ubuntu 18.04 ARM64（glibc 2.27）为最低运行基线，并同时验证
+Ubuntu 20.04 ARM64。厂家资料只提供同星 ARM64 驱动库；创芯、致远 ARM64
+库需要后续补入 `can/arm64/cx`、`can/arm64/zy`。
+
+Windows XP 串口版使用说明见 [windows_xp/README.md](windows_xp/README.md)。
+它采用 115200 8-N-1、默认 500 ms 超时，执行 `ready`、`YES/OK1`、
+`OK2/OK3` 完整握手流程。
 
 动态库搜索优先级为：AppImage/程序同目录、同目录下的 `can/linux` 或
 `can/windows`、程序内置库、当前工作目录。需要覆盖内置驱动时，可以直接把

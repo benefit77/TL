@@ -3,6 +3,8 @@ name: COM and CAN Test Release Builds
 on:
   push:
     branches: [ main, master ]
+    tags:
+      - 'v*'
     paths:
       - 'COM_and_CAN_TEST/**'
       - '.github/workflows/com-can-test.yml'
@@ -165,12 +167,29 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist/arm64
-          docker pull --platform linux/arm64 arm64v8/ubuntu:20.04
+          docker pull --platform linux/arm64 arm64v8/ubuntu:18.04
           docker run --platform linux/arm64 --rm \
             -v "$GITHUB_WORKSPACE:/workspace" \
             -w /workspace/COM_and_CAN_TEST \
-            arm64v8/ubuntu:20.04 \
+            arm64v8/ubuntu:18.04 \
             bash /workspace/COM_and_CAN_TEST/ci/build_linux_arm64.sh
+
+      - name: Verify ARM64 package on Ubuntu 20.04
+        run: |
+          set -euo pipefail
+          docker pull --platform linux/arm64 arm64v8/ubuntu:20.04
+          docker run --platform linux/arm64 --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            arm64v8/ubuntu:20.04 \
+            bash -lc '
+              set -euo pipefail
+              rm -rf /tmp/com-can-test-arm64-verify
+              mkdir -p /tmp/com-can-test-arm64-verify
+              tar -xzf /workspace/dist/arm64/COM_and_RJ45_TEST-linux-aarch64.tar.gz \
+                -C /tmp/com-can-test-arm64-verify
+              printf "0\n" | \
+                /tmp/com-can-test-arm64-verify/COM_and_RJ45_TEST-linux-aarch64/run.sh --tui
+            '
 
       - name: Upload Linux ARM64 package
         uses: actions/upload-artifact@v4
@@ -303,3 +322,72 @@ jobs:
           name: COM_and_RJ45_TEST-windows-x64
           path: dist/COM_and_RJ45_TEST-windows-x64.zip
           if-no-files-found: error
+
+  windows-xp:
+    name: Windows XP x86 serial-only build
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache MinGW 4.9.2 toolchain
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/com-can-test-xp-toolchain
+          key: qt-mingw492-xp-toolchain-v1
+
+      - name: Build Windows XP serial package
+        shell: bash
+        run: bash COM_and_CAN_TEST/ci/build_windows_xp.sh
+
+      - name: Upload Windows XP package
+        uses: actions/upload-artifact@v4
+        with:
+          name: COM_and_RJ45_TEST-windows-xp
+          path: dist/COM_and_RJ45_TEST-windows-xp.zip
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs:
+      - ubuntu20
+      - centos7
+      - linux-arm64
+      - windows
+      - windows-xp
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download all release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: List release artifacts
+        run: |
+          set -euo pipefail
+          find release-assets -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(
+            find release-assets -maxdepth 1 -type f \
+              \( -name '*.tar.gz' -o -name '*.zip' \) -print | sort
+          )
+          if [[ "${#files[@]}" -ne 4 ]]; then
+            echo "错误：Release 应包含 4 个压缩包，实际为 ${#files[@]} 个" >&2
+            exit 1
+          fi
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" \
+              --title "COM and CAN Test ${GITHUB_REF_NAME}" \
+              --generate-notes
+          fi

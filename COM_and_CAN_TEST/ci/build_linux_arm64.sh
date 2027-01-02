@@ -29,7 +29,7 @@ rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR"
 cd "$BUILD_DIR"
 
-echo "在 ARM64 Ubuntu 20.04 中编译，Qt $(qmake -query QT_VERSION)..."
+echo "在 ARM64 Ubuntu 18.04 中编译，Qt $(qmake -query QT_VERSION)..."
 qmake "$PROJECT_DIR/COM_and_RJ45_TEST.pro" \
     CONFIG+=release CONFIG-=debug CONFIG-=debug_and_release
 make -j"$(nproc)"
@@ -161,7 +161,7 @@ cat > "$PACKAGE_ROOT/README.ARM64.md" <<'EOF'
 # COM_and_RJ45_TEST Linux ARM64 便携包
 
 - 架构：aarch64 / ARM64
-- 构建基线：Ubuntu 20.04 ARM64
+- 构建基线：Ubuntu 18.04 ARM64
 - 启动终端模式：`./run.sh --tui`
 - 启动图形界面：`./run.sh --gui`
 
@@ -170,8 +170,8 @@ cat > "$PACKAGE_ROOT/README.ARM64.md" <<'EOF'
 对应目录中有说明文件。
 EOF
 
-echo "执行 ARM64 终端模式冒烟测试..."
-printf '0\n' | "$PACKAGE_ROOT/COM_and_RJ45_TEST" --tui
+echo "通过 run.sh 执行 ARM64 终端模式冒烟测试..."
+printf '0\n' | "$PACKAGE_ROOT/run.sh" --tui
 
 mkdir -p "$OUTPUT_DIR"
 tar -C "$PACKAGE_PARENT" -czf "${OUTPUT_DIR}/${PACKAGE_NAME}.tar.gz" \

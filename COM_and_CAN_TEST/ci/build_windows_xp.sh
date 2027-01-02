@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+REPO_DIR="$(cd "$PROJECT_DIR/.." && pwd)"
+
+TOOLCHAIN_URL="https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/tools_mingw/qt.tools.win32_mingw492/4.9.2-1i686-4.9.2-release-posix-dwarf-rt_v3-rev1.7z"
+WORK_ROOT="${RUNNER_TEMP:-/tmp}/com-can-test-xp-toolchain"
+TOOLCHAIN_ROOT="${WORK_ROOT}/mingw492"
+ARCHIVE_PATH="${WORK_ROOT}/mingw492.7z"
+BUILD_ROOT="${RUNNER_TEMP:-/tmp}/com-can-test-xp-build"
+PACKAGE_NAME="COM_and_RJ45_TEST-windows-xp"
+PACKAGE_ROOT="${PACKAGE_NAME}"
+
+if command -v cygpath >/dev/null 2>&1; then
+    WORK_ROOT="$(cygpath -u "${RUNNER_TEMP:-/tmp}")/com-can-test-xp-toolchain"
+    TOOLCHAIN_ROOT="${WORK_ROOT}/mingw492"
+    ARCHIVE_PATH="${WORK_ROOT}/mingw492.7z"
+    BUILD_ROOT="$(cygpath -u "${RUNNER_TEMP:-/tmp}")/com-can-test-xp-build"
+fi
+
+GCC_PATH="$(find "${TOOLCHAIN_ROOT}" -type f -name gcc.exe -print -quit 2>/dev/null || true)"
+if [[ -z "$GCC_PATH" ]]; then
+    rm -rf "$TOOLCHAIN_ROOT"
+    mkdir -p "$TOOLCHAIN_ROOT"
+    echo "下载 Qt 官方 MinGW 4.9.2 32 位工具链..."
+    curl --fail --location --retry 3 --retry-delay 2 \
+        --connect-timeout 30 \
+        --output "$ARCHIVE_PATH" "$TOOLCHAIN_URL"
+    echo "解压 Windows XP 工具链..."
+    if command -v cygpath >/dev/null 2>&1; then
+        TOOLCHAIN_ROOT_WINDOWS="$(cygpath -w "$TOOLCHAIN_ROOT")"
+    else
+        TOOLCHAIN_ROOT_WINDOWS="$TOOLCHAIN_ROOT"
+    fi
+    7z x -y "-o${TOOLCHAIN_ROOT_WINDOWS}" "$ARCHIVE_PATH" >/dev/null
+    GCC_PATH="$(find "${TOOLCHAIN_ROOT}" -type f -name gcc.exe -print -quit)"
+fi
+
+if [[ -z "$GCC_PATH" || ! -f "$GCC_PATH" ]]; then
+    echo "错误：未找到 MinGW 4.9.2 gcc.exe" >&2
+    exit 1
+fi
+
+TOOLCHAIN_BIN="$(dirname "$GCC_PATH")"
+OBJDUMP_PATH="$(dirname "$GCC_PATH")/objdump.exe"
+STRIP_PATH="$(dirname "$GCC_PATH")/strip.exe"
+test -f "$OBJDUMP_PATH"
+test -f "$STRIP_PATH"
+
+rm -rf "$BUILD_ROOT"
+mkdir -p "$BUILD_ROOT"
+APP_PATH="${BUILD_ROOT}/COM_and_RJ45_TEST_XP.exe"
+
+echo "使用 MinGW 4.9.2 构建 Windows XP 串口版..."
+"$GCC_PATH" \
+    -std=gnu99 \
+    -O2 \
+    -Wall -Wextra \
+    -DWINVER=0x0501 \
+    -D_WIN32_WINNT=0x0501 \
+    -D__USE_MINGW_ANSI_STDIO=1 \
+    -mwindows \
+    -static \
+    "$PROJECT_DIR/windows_xp/main.c" \
+    -o "$APP_PATH" \
+    -ladvapi32 \
+    -lgdi32
+
+"$STRIP_PATH" "$APP_PATH"
+test -f "$APP_PATH"
+
+echo "检查 PE 架构和 Windows XP 子系统版本..."
+"$OBJDUMP_PATH" -f "$APP_PATH" > "${BUILD_ROOT}/objdump-file.txt"
+"$OBJDUMP_PATH" -p "$APP_PATH" > "${BUILD_ROOT}/objdump-private.txt"
+grep -q 'file format pei-i386' "${BUILD_ROOT}/objdump-file.txt"
+grep -Eq 'MajorSubsystemVersion[[:space:]]+5' "${BUILD_ROOT}/objdump-private.txt"
+grep -Eq 'MinorSubsystemVersion[[:space:]]+1' "${BUILD_ROOT}/objdump-private.txt"
+grep -Eq 'Subsystem[[:space:]]+00000002' "${BUILD_ROOT}/objdump-private.txt"
+
+while IFS= read -r imported_dll; do
+    lower_dll="$(printf '%s' "$imported_dll" | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
+    case "$lower_dll" in
+        kernel32.dll|user32.dll|gdi32.dll|advapi32.dll|msvcrt.dll)
+            ;;
+        *)
+            echo "错误：发现可能的非 XP 运行库依赖: $imported_dll" >&2
+            exit 1
+            ;;
+    esac
+done < <(
+    sed -n 's/^[[:space:]]*DLL Name:[[:space:]]*//p' \
+        "${BUILD_ROOT}/objdump-private.txt" \
+        | sort -u
+)
+
+STAGE_ROOT="$(mktemp -d "$(dirname "$BUILD_ROOT")/com-can-test-xp-package.XXXXXX")"
+mkdir -p "${STAGE_ROOT}/${PACKAGE_ROOT}"
+cp "$APP_PATH" "${STAGE_ROOT}/${PACKAGE_ROOT}/COM_and_RJ45_TEST_XP.exe"
+cp "$PROJECT_DIR/windows_xp/README.md" \
+    "${STAGE_ROOT}/${PACKAGE_ROOT}/README.md"
+
+mkdir -p "$REPO_DIR/dist"
+cd "$STAGE_ROOT"
+7z a -tzip "$REPO_DIR/dist/${PACKAGE_NAME}.zip" "$PACKAGE_ROOT" >/dev/null
+7z l "$REPO_DIR/dist/${PACKAGE_NAME}.zip" | grep -q 'COM_and_RJ45_TEST_XP.exe'
+echo "Windows XP 串口包构建完成：$REPO_DIR/dist/${PACKAGE_NAME}.zip"
