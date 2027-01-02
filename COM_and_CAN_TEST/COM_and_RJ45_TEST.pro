@@ -5,6 +5,12 @@ greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
 CONFIG += c++11
 
+contains(CONFIG, windows_xp) {
+    TARGET = COM_and_RJ45_TEST_XP
+    DEFINES += COM_CAN_TEST_WINDOWS_XP _WIN32_WINNT=0x0501 WINVER=0x0501
+    QMAKE_LFLAGS += -Wl,--major-subsystem-version=5,--minor-subsystem-version=1
+}
+
 # ⚠️ 重要：不要添加 -static、-static-libgcc、-static-libstdc++ 等静态链接标志！
 # 这些标志会使 EXE 使用静态 MinGW 运行时，而 Qt DLL 使用动态运行时，
 # 两个不同的运行时堆管理器会导致堆损坏 (HEAP_CORRUPTION)，程序启动后几秒崩溃。
@@ -95,22 +101,24 @@ win32 {
 
     LIBS += -ladvapi32
 
-    WINDOWS_RUNTIME_FILES = \
-        $$PWD/gpiowdt/third_party/winring0/WinRing0x64.sys \
-        $$PWD/gpiowdt/third_party/winring0/WinRing0x86.sys \
-        $$PWD/svapilib/windows/SvApiLibx64.dll \
-        $$PWD/svapilib/windows/SvIoCtrl.sys \
-        $$PWD/svapilib/windows/SvIoCtrlx64.sys \
-        $$PWD/gpiowdt/third_party/xinchen/libIoPortx64.dll \
-        $$PWD/gpiowdt/third_party/xinchen/libIoPortx86.dll \
-        $$PWD/gpiowdt/third_party/xinchen/Wbhwdoct.dll \
-        $$PWD/gpiowdt/third_party/xinchen/Wbhwdoct64.dll \
-        $$PWD/gpiowdt/third_party/xinchen/WBHWDOCT.sys \
-        $$PWD/gpiowdt/third_party/xinchen/WBHWDOCT64.sys \
-        $$PWD/gpiowdt/third_party/xinchen/VC_redist.x64.exe
+    !contains(CONFIG, windows_xp) {
+        WINDOWS_RUNTIME_FILES = \
+            $$PWD/gpiowdt/third_party/winring0/WinRing0x64.sys \
+            $$PWD/gpiowdt/third_party/winring0/WinRing0x86.sys \
+            $$PWD/svapilib/windows/SvApiLibx64.dll \
+            $$PWD/svapilib/windows/SvIoCtrl.sys \
+            $$PWD/svapilib/windows/SvIoCtrlx64.sys \
+            $$PWD/gpiowdt/third_party/xinchen/libIoPortx64.dll \
+            $$PWD/gpiowdt/third_party/xinchen/libIoPortx86.dll \
+            $$PWD/gpiowdt/third_party/xinchen/Wbhwdoct.dll \
+            $$PWD/gpiowdt/third_party/xinchen/Wbhwdoct64.dll \
+            $$PWD/gpiowdt/third_party/xinchen/WBHWDOCT.sys \
+            $$PWD/gpiowdt/third_party/xinchen/WBHWDOCT64.sys \
+            $$PWD/gpiowdt/third_party/xinchen/VC_redist.x64.exe
 
-    for(runtimeFile, WINDOWS_RUNTIME_FILES) {
-        QMAKE_POST_LINK += $$QMAKE_COPY_FILE $$shell_quote($$runtimeFile) $$shell_quote($$OUT_PWD) $$escape_expand(\\n\\t)
+        for(runtimeFile, WINDOWS_RUNTIME_FILES) {
+            QMAKE_POST_LINK += $$QMAKE_COPY_FILE $$shell_quote($$runtimeFile) $$shell_quote($$OUT_PWD) $$escape_expand(\\n\\t)
+        }
     }
 }
 

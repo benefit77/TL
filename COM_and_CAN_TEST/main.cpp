@@ -64,6 +64,10 @@ int main(int argc, char *argv[])
             gpioOverride = -1;
         }
     }
+#ifdef COM_CAN_TEST_WINDOWS_XP
+    // Windows XP 变体只保证串口测试可用，隐藏依赖现代驱动的主板 GPIO 面板。
+    gpioOverride = -1;
+#endif
 
     // Server Live 等没有图形环境的 Linux 系统自动使用终端模式。
     const QByteArray qtPlatform = qgetenv("QT_QPA_PLATFORM").trimmed().toLower();

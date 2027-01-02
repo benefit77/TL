@@ -1,6 +1,8 @@
 // 必须在任何 Windows 头之前包含
 #ifdef Q_OS_WIN
+#ifndef _WIN32_WINNT
 #define _WIN32_WINNT 0x0600  // 启用最新的 Windows API 定义
+#endif
 #include <winsock2.h>
 #include <windows.h>
 #undef interface

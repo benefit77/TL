@@ -232,7 +232,8 @@ void GpioWdtWindow::setupBoardProfileSelector()
     }
 
     connect(boardProfileCombo,
-            QOverload<int>::of(&QComboBox::currentIndexChanged),
+            static_cast<void (QComboBox::*)(int)>(
+                &QComboBox::currentIndexChanged),
             this,
             [this](int profileIndex) {
         applyBoardProfileSelection(profileIndex);

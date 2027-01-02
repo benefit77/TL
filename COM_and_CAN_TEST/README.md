@@ -47,8 +47,10 @@ Request 时会生成以下制品：
 - `COM_and_RJ45_TEST-linux-aarch64`：Ubuntu 18.04 ARM64 构建的便携压缩包，
   包含 Qt 运行库、Qt 插件、libusb、配置文件、GPIO 驱动源码和
   `can/arm64/tl` 同星 CAN 库，并在 Ubuntu 18.04、20.04 ARM64 中验证。
-- `COM_and_RJ45_TEST-windows-xp`：原生 Win32 32 位串口测试版，PE 子系统
-  版本为 Windows XP 5.1，不需要 Qt 或 VC++ 运行库；只保留串口测试。
+- `COM_and_RJ45_TEST-windows-xp`：直接使用本项目同一套
+  `COM_and_RJ45_TEST.pro` 和源码，通过 `CONFIG+=windows_xp` 与 Qt 5.6.3 /
+  MinGW 4.9.2 32 位构建，并打包所需 Qt 运行库。XP 模式隐藏依赖现代驱动的
+  主板 GPIO 面板，完整保留串口测试。
 
 推送 `v*` 标签时，工作流会在全部构建和兼容性验证通过后，自动创建 GitHub
 Release 并上传四个发布压缩包。
@@ -70,7 +72,7 @@ Ubuntu 18.04 ARM64 / Qt 5.9
 Ubuntu 20.04 x86_64 / Qt 5.12
 CentOS 7.9 / Qt 5.9
 Windows x64 / Qt 5.15 MinGW
-Windows XP x86 / MinGW 4.9.2 原生 Win32
+Windows XP x86 / Qt 5.6.3 MinGW 4.9.2
 ```
 
 Linux 只发布一个 AppImage。它使用 CentOS 7.9 的旧 glibc 环境构建，
@@ -95,9 +97,10 @@ ARM64 包以 Ubuntu 18.04 ARM64（glibc 2.27）为最低运行基线，并同时
 Ubuntu 20.04 ARM64。厂家资料只提供同星 ARM64 驱动库；创芯、致远 ARM64
 库需要后续补入 `can/arm64/cx`、`can/arm64/zy`。
 
-Windows XP 串口版使用说明见 [windows_xp/README.md](windows_xp/README.md)。
-它采用 115200 8-N-1、默认 500 ms 超时，执行 `ready`、`YES/OK1`、
-`OK2/OK3` 完整握手流程。
+Windows XP 版不维护独立应用源码，而是从 `COM_and_RJ45_TEST.pro` 增加
+`CONFIG+=windows_xp` 构建，使用与主项目相同的串口界面和握手代码。
+串口参数为 115200 8-N-1、默认 500 ms 超时，执行 `ready`、`YES/OK1`、
+`OK2/OK3` 完整流程；PE 子系统版本设为 Windows XP 5.1。
 
 动态库搜索优先级为：AppImage/程序同目录、同目录下的 `can/linux` 或
 `can/windows`、程序内置库、当前工作目录。需要覆盖内置驱动时，可以直接把
