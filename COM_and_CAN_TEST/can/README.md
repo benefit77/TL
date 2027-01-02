@@ -11,6 +11,10 @@ can/
 │   └── tl/
 │       ├── libucan2.so
 │       └── libucan2_dev2.so
+├── arm64/
+│   └── tl/
+│       ├── libucan2.so
+│       └── libucan2_dev2.so
 └── windows/
     ├── cx/ControlCAN.dll         # 创芯 CX_USBCAN，64 位
     ├── zy/ControlCAN.dll         # 致远 ZY_USBCAN，64 位
@@ -24,5 +28,5 @@ can/
 - 旧版项目根目录下的 `cx/`、`zy/`、`libucan2/` 部署方式仍然兼容。
 
 当前仓库已经包含 `COM_NET_CAN_TEST_Linux.zip` 中的四个 Linux x86_64 CAN
-库。Windows 厂商 DLL 仍按实际设备按需补充；缺失时打包脚本会保留说明文件，
-不会用空文件冒充厂商库。
+库及其 ARM64 同星库。ARM64 没有提供创芯、致远厂商库，对应目录会保留说明
+文件。Windows 厂商 DLL 仍按实际设备按需补充，不会用空文件冒充厂商库。

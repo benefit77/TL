@@ -78,6 +78,8 @@ bool LibUcan2Loader::load()
     // 统一发布目录优先，同时兼容旧版 libucan2/ 子目录。
 #ifdef Q_OS_WIN
     const QString platformCanDir = QStringLiteral("can/windows/tl");
+#elif defined(__aarch64__)
+    const QString platformCanDir = QStringLiteral("can/arm64/tl");
 #else
     const QString platformCanDir = QStringLiteral("can/linux/tl");
 #endif

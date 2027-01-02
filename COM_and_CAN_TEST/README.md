@@ -44,6 +44,9 @@ Request 时会生成以下制品：
 - `COM_and_RJ45_TEST-windows-x64`：使用 Qt 5.15.2 MinGW 64 位构建，包含
   `windeployqt` 生成的运行时、主配置、三个厂商 GPIO 配置、WinRing0 驱动
   和 `can/windows` 厂商 DLL 目录。
+- `COM_and_RJ45_TEST-linux-aarch64`：Ubuntu 20.04 ARM64 构建的便携压缩包，
+  包含 Qt 运行库、Qt 插件、libusb、配置文件、GPIO 驱动源码和
+  `can/arm64/tl` 同星 CAN 库。
 
 Linux 包会在 `u4282/linux/libSvApi.so` 和
 `sd64122/linux/libSvApi.so`、`seavo/linux/libSvApi.so` 各放一份 Seavo
@@ -72,6 +75,18 @@ Linux 只发布一个 AppImage。它使用 CentOS 7.9 的旧 glibc 环境构建�
 ```bash
 APPIMAGE_EXTRACT_AND_RUN=1 ./COM_and_RJ45_TEST-linux-x86_64.AppImage --tui
 ```
+
+ARM64 版本不制作 AppImage，而是发布可直接解压运行的
+`COM_and_RJ45_TEST-linux-aarch64.tar.gz`：
+
+```bash
+tar -xzf COM_and_RJ45_TEST-linux-aarch64.tar.gz
+cd COM_and_RJ45_TEST-linux-aarch64
+./run.sh --tui
+```
+
+ARM64 包以 Ubuntu 20.04 ARM64 为最低运行基线。厂家资料只提供同星 ARM64
+驱动库；创芯、致远 ARM64 库需要后续补入 `can/arm64/cx`、`can/arm64/zy`。
 
 动态库搜索优先级为：AppImage/程序同目录、同目录下的 `can/linux` 或
 `can/windows`、程序内置库、当前工作目录。需要覆盖内置驱动时，可以直接把

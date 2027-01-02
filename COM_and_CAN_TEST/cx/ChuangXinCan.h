@@ -87,7 +87,11 @@ public:
                 path = findLibFile("ControlCAN.dll", "cx");
             }
 #else
+#if defined(__aarch64__)
+            path = findLibFile("libcontrolcan.so", "can/arm64/cx");
+#else
             path = findLibFile("libcontrolcan.so", "can/linux/cx");
+#endif
             if (path.isEmpty()) {
                 path = findLibFile("libcontrolcan.so", "cx");
             }

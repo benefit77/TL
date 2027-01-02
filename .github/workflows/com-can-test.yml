@@ -155,6 +155,34 @@ jobs:
           path: dist/COM_and_RJ45_TEST-linux-x86_64.tar.gz
           if-no-files-found: error
 
+  linux-arm64:
+    name: Linux ARM64 portable package
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable ARM64 container execution
+        uses: docker/setup-qemu-action@v3
+
+      - name: Build and package Linux ARM64
+        run: |
+          set -euo pipefail
+          mkdir -p dist/arm64
+          docker pull --platform linux/arm64 arm64v8/ubuntu:20.04
+          docker run --platform linux/arm64 --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace/COM_and_CAN_TEST \
+            arm64v8/ubuntu:20.04 \
+            bash /workspace/COM_and_CAN_TEST/ci/build_linux_arm64.sh
+
+      - name: Upload Linux ARM64 package
+        uses: actions/upload-artifact@v4
+        with:
+          name: COM_and_RJ45_TEST-linux-aarch64
+          path: dist/arm64/COM_and_RJ45_TEST-linux-aarch64.tar.gz
+          if-no-files-found: error
+
   windows:
     name: Windows x64 MinGW build
     runs-on: windows-2022

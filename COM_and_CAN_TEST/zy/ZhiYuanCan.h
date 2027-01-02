@@ -86,7 +86,11 @@ public:
                 path = findLibFile("ControlCAN.dll", "zy");
             }
 #else
+#if defined(__aarch64__)
+            path = findLibFile("libusbcan.so", "can/arm64/zy");
+#else
             path = findLibFile("libusbcan.so", "can/linux/zy");
+#endif
             if (path.isEmpty()) {
                 path = findLibFile("libusbcan.so", "zy");
             }
