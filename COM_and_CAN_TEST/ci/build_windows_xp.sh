@@ -49,10 +49,11 @@ APP_PATH="${BUILD_ROOT}/COM_and_RJ45_TEST_XP.exe"
 COMPILE_LOG="${BUILD_ROOT}/gcc.log"
 GCC_VERSION_LOG="${BUILD_ROOT}/gcc-version.log"
 
-set +e
-"$GCC_PATH" --version >"$GCC_VERSION_LOG" 2>&1
-GCC_VERSION_RC=$?
-set -e
+if "$GCC_PATH" --version >"$GCC_VERSION_LOG" 2>&1; then
+    GCC_VERSION_RC=0
+else
+    GCC_VERSION_RC=$?
+fi
 if [[ "$GCC_VERSION_RC" -ne 0 ]]; then
     compiler_summary="$(tr -d '\r' < "$GCC_VERSION_LOG" | tail -n 20 | paste -sd ' ' -)"
     compiler_summary="${compiler_summary//%/%25}"
@@ -71,8 +72,7 @@ fi
 cat "$GCC_VERSION_LOG"
 
 echo "使用 MinGW 4.9.2 构建 Windows XP 串口版..."
-set +e
-(
+if (
     cd "$REPO_DIR"
     "$GCC_PATH" \
         -std=gnu99 \
@@ -88,9 +88,11 @@ set +e
         -Wl,--major-subsystem-version=5,--minor-subsystem-version=1 \
         -ladvapi32 \
         -lgdi32
-) >"$COMPILE_LOG" 2>&1
-COMPILE_RC=$?
-set -e
+) >"$COMPILE_LOG" 2>&1; then
+    COMPILE_RC=0
+else
+    COMPILE_RC=$?
+fi
 if [[ "$COMPILE_RC" -ne 0 ]]; then
     compiler_summary="$(tr -d '\r' < "$COMPILE_LOG" | tail -n 20 | paste -sd ' ' -)"
     if [[ -z "$compiler_summary" ]]; then
