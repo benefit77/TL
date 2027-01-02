@@ -6,8 +6,8 @@
 
 ## 配置
 
-在 `COM_and_CAN_TEST.ini` 中可以配置多个数字 section。每个 section 会出现在
-主板下拉框中，`name` 是显示名称：
+信步规则单独保存在 `SeavoGPIO.ini` 中，可以配置多个数字 section。每个
+section 会出现在主板下拉框中，`name` 是显示名称：
 
 ```ini
 [1]
@@ -41,6 +41,13 @@ in4=0xA06:3
 - 读到端口后只修改对应 bit，其他 bit 原样保留；写入后会回读校验。
 - 可以增加 `[3]`、`[4]` 等 section，下拉框会自动出现对应规则。
 - 兼容旧的单个 `[SeavoGPIO]` section。
+- 仍兼容把规则写在旧版 `COM_and_CAN_TEST.ini` 中的部署方式。
+
+可以通过环境变量指定其他规则文件：
+
+```bash
+COM_CAN_TEST_SEAVO_CONFIG=/path/to/SeavoGPIO.ini ./COM_and_RJ45_TEST
+```
 
 Windows 主板下拉框会显示：
 
@@ -49,7 +56,8 @@ Windows 主板下拉框会显示：
 [信步] SV3b-64126-C (VR104-J6412)
 ```
 
-Linux 或需要启动时自动选择时，在 `[GPIO]` 中设置：
+Linux 或需要指定启动规则时，在主配置 `COM_and_CAN_TEST.ini` 的 `[GPIO]`
+中设置：
 
 ```ini
 windows_profile=seavo

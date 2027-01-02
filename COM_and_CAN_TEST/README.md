@@ -37,12 +37,13 @@ make -j$(nproc)
 Request 时会生成以下制品：
 
 - `COM_and_RJ45_TEST-linux-x86_64`：Linux 压缩包，内含通用 AppImage、
-  `COM_and_CAN_TEST.ini`、说明文档和 `can/linux` 厂商库目录。AppImage 在
+  `COM_and_CAN_TEST.ini`、`SeavoGPIO.ini`、说明文档和 `can/linux`
+  厂商库目录。AppImage 在
   CentOS 7.9 中构建，并自动在 CentOS 7.9、Ubuntu 18.04、Ubuntu 20.04 中
   验证启动。
 - `COM_and_RJ45_TEST-windows-x64`：使用 Qt 5.15.2 MinGW 64 位构建，包含
-  `windeployqt` 生成的运行时、`COM_and_CAN_TEST.ini`、WinRing0 驱动和
-  `can/windows` 厂商 DLL 目录。
+  `windeployqt` 生成的运行时、`COM_and_CAN_TEST.ini`、`SeavoGPIO.ini`、
+  WinRing0 驱动和 `can/windows` 厂商 DLL 目录。
 
 Linux 包会在 `u4282/linux/libSvApi.so` 和
 `sd64122/linux/libSvApi.so`、`seavo/linux/libSvApi.so` 各放一份 Seavo
@@ -285,8 +286,8 @@ windows_profile=auto
 `SD64122 (USB/RS232 12V)` 使用 I/O `0xA06`，选择 `[芯辰] ...` 使用芯辰
 `libIoPort` SDK。
 
-信步主板可以配置多个数字 section，每个 section 会生成一个下拉框规则，
-每个通道填写 `端口:bit`：
+信步规则单独保存在 `SeavoGPIO.ini`，可以配置多个数字 section，每个
+section 会生成一个下拉框规则，每个通道填写 `端口:bit`：
 
 ```ini
 [1]

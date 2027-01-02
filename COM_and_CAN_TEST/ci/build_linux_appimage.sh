@@ -76,6 +76,9 @@ install -m 0755 "$APP_BINARY" "$APPDIR/usr/bin/$APP_NAME"
 install -m 0644 \
     "$PROJECT_DIR/COM_and_CAN_TEST.ini" \
     "$APPDIR/usr/bin/COM_and_CAN_TEST.ini"
+install -m 0644 \
+    "$PROJECT_DIR/SeavoGPIO.ini" \
+    "$APPDIR/usr/bin/SeavoGPIO.ini"
 
 copy_optional()
 {

@@ -92,6 +92,7 @@ jobs:
 
           cp dist/centos7/COM_and_RJ45_TEST-linux-x86_64.AppImage "${PACKAGE_ROOT}/"
           cp COM_and_CAN_TEST/COM_and_CAN_TEST.ini "${PACKAGE_ROOT}/"
+          cp COM_and_CAN_TEST/SeavoGPIO.ini "${PACKAGE_ROOT}/"
           cp COM_and_CAN_TEST/README.md "${PACKAGE_ROOT}/"
           cp COM_and_CAN_TEST/can/README.md "${PACKAGE_ROOT}/can/"
           cp -a COM_and_CAN_TEST/can/linux/. "${PACKAGE_ROOT}/can/linux/"
@@ -192,6 +193,7 @@ jobs:
             dist/windows/xinchen/windows
           cp build/windows/COM_and_RJ45_TEST.exe dist/windows/
           cp COM_and_CAN_TEST/COM_and_CAN_TEST.ini dist/windows/
+          cp COM_and_CAN_TEST/SeavoGPIO.ini dist/windows/
           cp COM_and_CAN_TEST/gpiowdt/third_party/winring0/WinRing0x64.sys dist/windows/
           cp COM_and_CAN_TEST/gpiowdt/third_party/winring0/WinRing0x86.sys dist/windows/
 

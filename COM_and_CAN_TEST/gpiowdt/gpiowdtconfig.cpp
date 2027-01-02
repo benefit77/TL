@@ -180,6 +180,46 @@ QStringList configCandidates()
     return unique;
 }
 
+QStringList seavoConfigCandidates()
+{
+    QStringList candidates;
+    const QString explicitPath = QString::fromLocal8Bit(
+                qgetenv("COM_CAN_TEST_SEAVO_CONFIG")).trimmed();
+    if (!explicitPath.isEmpty()) {
+        candidates.append(QFileInfo(explicitPath).absoluteFilePath());
+    }
+
+    const QString appImagePath = QString::fromLocal8Bit(
+                qgetenv("APPIMAGE")).trimmed();
+    if (!appImagePath.isEmpty()) {
+        candidates.append(QFileInfo(appImagePath).absoluteDir()
+                          .filePath(QStringLiteral("SeavoGPIO.ini")));
+    }
+
+    const QString mainConfigPath = QString::fromLocal8Bit(
+                qgetenv("COM_CAN_TEST_CONFIG")).trimmed();
+    if (!mainConfigPath.isEmpty()) {
+        candidates.append(QFileInfo(mainConfigPath).absoluteDir()
+                          .filePath(QStringLiteral("SeavoGPIO.ini")));
+    }
+
+    candidates.append(
+                QCoreApplication::applicationDirPath()
+                + QStringLiteral("/SeavoGPIO.ini"));
+    candidates.append(
+                QDir::currentPath()
+                + QStringLiteral("/SeavoGPIO.ini"));
+
+    QStringList unique;
+    for (const QString &candidate : candidates) {
+        const QString clean = QDir::cleanPath(QFileInfo(candidate).absoluteFilePath());
+        if (!unique.contains(clean)) {
+            unique.append(clean);
+        }
+    }
+    return unique;
+}
+
 GpioRuntimeConfig loadConfig()
 {
     GpioRuntimeConfig result;
@@ -220,121 +260,137 @@ GpioRuntimeConfig loadConfig()
     return result;
 }
 
-SeavoGpioProfileList loadSeavoGpioConfig()
+SeavoGpioProfileList loadSeavoProfilesFromFile(const QString &candidate)
 {
     SeavoGpioProfileList result;
+    result.sourceFile = candidate;
 
+    QSettings settings(candidate, QSettings::IniFormat);
+    QStringList groups = settings.childGroups();
+    std::sort(groups.begin(), groups.end(),
+              [](const QString &left, const QString &right) {
+        bool leftNumeric = false;
+        bool rightNumeric = false;
+        const int leftNumber = left.toInt(&leftNumeric);
+        const int rightNumber = right.toInt(&rightNumeric);
+        if (leftNumeric && rightNumeric) {
+            return leftNumber < rightNumber;
+        }
+        if (leftNumeric != rightNumeric) {
+            return leftNumeric;
+        }
+        return left.compare(right, Qt::CaseInsensitive) < 0;
+    });
+
+    const QString keys[] = {
+        QStringLiteral("out1"),
+        QStringLiteral("out2"),
+        QStringLiteral("out3"),
+        QStringLiteral("out4"),
+        QStringLiteral("in1"),
+        QStringLiteral("in2"),
+        QStringLiteral("in3"),
+        QStringLiteral("in4")
+    };
+
+    for (const QString &group : groups) {
+        if (!isSeavoGroupName(group)) {
+            continue;
+        }
+        settings.beginGroup(group);
+        bool hasAnyChannel = false;
+        for (const QString &key : keys) {
+            if (settings.contains(key)) {
+                hasAnyChannel = true;
+                break;
+            }
+        }
+        if (!hasAnyChannel) {
+            settings.endGroup();
+            continue;
+        }
+
+        SeavoGpioRuntimeConfig profile;
+        profile.id = group;
+        const QString customName = settings.value(
+                    QStringLiteral("name")).toString().trimmed();
+        const QString profileBaseName =
+                customName.isEmpty()
+                ? seavoProfileBaseName(group)
+                : customName;
+        profile.displayName = QStringLiteral("[信步] %1")
+                .arg(profileBaseName);
+        profile.nameToken = normalizedToken(profileBaseName);
+
+        SeavoGpioChannelConfig *channels[8] = {
+            &profile.outputs[0],
+            &profile.outputs[1],
+            &profile.outputs[2],
+            &profile.outputs[3],
+            &profile.inputs[0],
+            &profile.inputs[1],
+            &profile.inputs[2],
+            &profile.inputs[3]
+        };
+
+        QStringList errors;
+        for (int index = 0; index < 8; ++index) {
+            const QString value = settings.value(keys[index]).toString().trimmed();
+            if (value.isEmpty()) {
+                errors.append(QStringLiteral("缺少 %1").arg(keys[index]));
+                continue;
+            }
+
+            QString channelError;
+            if (!parseSeavoChannel(value, channels[index], &channelError)) {
+                errors.append(QStringLiteral("%1=%2：%3")
+                              .arg(keys[index], value, channelError));
+            }
+        }
+        settings.endGroup();
+
+        if (errors.isEmpty()) {
+            profile.configured = true;
+        } else {
+            profile.errorMessage = QStringLiteral("[%1] 配置无效：%2")
+                    .arg(group, errors.join(QStringLiteral("；")));
+        }
+        result.profiles.append(profile);
+    }
+    return result;
+}
+
+SeavoGpioProfileList loadSeavoGpioConfig()
+{
+    const QStringList separateCandidates = seavoConfigCandidates();
+    for (const QString &candidate : separateCandidates) {
+        if (!QFileInfo::exists(candidate)) {
+            continue;
+        }
+        SeavoGpioProfileList result = loadSeavoProfilesFromFile(candidate);
+        if (result.profiles.isEmpty()) {
+            result.errorMessage = QStringLiteral(
+                        "%1 中未找到 [1]/[2] 或 [SeavoGPIO] 规则")
+                    .arg(candidate);
+        }
+        return result;
+    }
+
+    // 兼容旧版本：规则仍放在 COM_and_CAN_TEST.ini 的情况。
     for (const QString &candidate : configCandidates()) {
         if (!QFileInfo::exists(candidate)) {
             continue;
         }
-
-        result.sourceFile = candidate;
-        QSettings settings(candidate, QSettings::IniFormat);
-        QStringList groups = settings.childGroups();
-        std::sort(groups.begin(), groups.end(),
-                  [](const QString &left, const QString &right) {
-            bool leftNumeric = false;
-            bool rightNumeric = false;
-            const int leftNumber = left.toInt(&leftNumeric);
-            const int rightNumber = right.toInt(&rightNumeric);
-            if (leftNumeric && rightNumeric) {
-                return leftNumber < rightNumber;
-            }
-            if (leftNumeric != rightNumeric) {
-                return leftNumeric;
-            }
-            return left.compare(right, Qt::CaseInsensitive) < 0;
-        });
-
-        const QString keys[] = {
-            QStringLiteral("out1"),
-            QStringLiteral("out2"),
-            QStringLiteral("out3"),
-            QStringLiteral("out4"),
-            QStringLiteral("in1"),
-            QStringLiteral("in2"),
-            QStringLiteral("in3"),
-            QStringLiteral("in4")
-        };
-
-        for (const QString &group : groups) {
-            if (!isSeavoGroupName(group)) {
-                continue;
-            }
-            settings.beginGroup(group);
-            bool hasAnyChannel = false;
-            for (const QString &key : keys) {
-                if (settings.contains(key)) {
-                    hasAnyChannel = true;
-                    break;
-                }
-            }
-            if (!hasAnyChannel) {
-                settings.endGroup();
-                continue;
-            }
-
-            SeavoGpioRuntimeConfig profile;
-            profile.id = group;
-            const QString customName = settings.value(
-                        QStringLiteral("name")).toString().trimmed();
-            const QString profileBaseName =
-                    customName.isEmpty()
-                    ? seavoProfileBaseName(group)
-                    : customName;
-            profile.displayName = QStringLiteral("[信步] %1")
-                    .arg(profileBaseName);
-            profile.nameToken = normalizedToken(profileBaseName);
-
-            SeavoGpioChannelConfig *channels[8] = {
-                &profile.outputs[0],
-                &profile.outputs[1],
-                &profile.outputs[2],
-                &profile.outputs[3],
-                &profile.inputs[0],
-                &profile.inputs[1],
-                &profile.inputs[2],
-                &profile.inputs[3]
-            };
-
-            QStringList errors;
-            for (int index = 0; index < 8; ++index) {
-                const QString value = settings.value(keys[index]).toString().trimmed();
-                if (value.isEmpty()) {
-                    errors.append(QStringLiteral("缺少 %1").arg(keys[index]));
-                    continue;
-                }
-
-                QString channelError;
-                if (!parseSeavoChannel(value, channels[index], &channelError)) {
-                    errors.append(QStringLiteral("%1=%2：%3")
-                                  .arg(keys[index], value, channelError));
-                }
-            }
-            settings.endGroup();
-
-            if (errors.isEmpty()) {
-                profile.configured = true;
-            } else {
-                profile.errorMessage = QStringLiteral("[%1] 配置无效：%2")
-                        .arg(group, errors.join(QStringLiteral("；")));
-            }
-            result.profiles.append(profile);
+        SeavoGpioProfileList result = loadSeavoProfilesFromFile(candidate);
+        if (!result.profiles.isEmpty()) {
+            return result;
         }
-
-        if (result.profiles.isEmpty()) {
-            result.errorMessage = QStringLiteral(
-                        "未找到 [SeavoGPIO] 或 [1]/[2] 信步 GPIO 配置");
-        }
-        break;
     }
 
-    if (result.profiles.isEmpty() && result.errorMessage.isEmpty()) {
-        result.errorMessage = QStringLiteral(
-                    "未找到 [SeavoGPIO] 或 [1]/[2] 信步 GPIO 配置，"
-                    "请复制并修改 COM_and_CAN_TEST.ini");
-    }
+    SeavoGpioProfileList result;
+    result.errorMessage = QStringLiteral(
+                "未找到 SeavoGPIO.ini，"
+                "请在程序目录提供 [1]/[2] 信步 GPIO 规则");
     return result;
 }
 
