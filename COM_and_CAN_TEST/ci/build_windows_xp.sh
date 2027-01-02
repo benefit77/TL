@@ -6,14 +6,8 @@ PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 REPO_DIR="$(cd "$PROJECT_DIR/.." && pwd)"
 
 QT_VERSION_REQUIRED="5.6.3"
-QT_INSTALLER_URL="https://download.qt.io/archive/qt/5.6/5.6.3/qt-opensource-windows-x86-mingw492-5.6.3.exe"
-QT_INSTALLER_MD5="78cfa7ccc842ec769b9f5bec9397d4be"
 QT_ROOT="${REPO_DIR}/build/xp-qt563"
-QT_INSTALLER="${REPO_DIR}/build/qt563-installer.exe"
-INSTALLER_PART="${QT_INSTALLER}.part"
-INSTALLER_LOG="${REPO_DIR}/build/qt563-install.log"
-QML_TEMPLATE="${SCRIPT_DIR}/install_qt563.qs"
-QML_SCRIPT="${REPO_DIR}/build/install_qt563.qs"
+QT_DOWNLOAD_DIR="${REPO_DIR}/build/xp-qt563-downloads"
 BUILD_ROOT="${REPO_DIR}/build/windows-xp"
 PACKAGE_NAME="COM_and_RJ45_TEST-windows-xp"
 STAGE_ROOT="${REPO_DIR}/build/xp-package"
@@ -57,60 +51,47 @@ find_qt_executable()
 
 mkdir -p "${REPO_DIR}/build"
 
-QMAKE_PATH="$(find_qt_executable '*/5.6/mingw49_32/bin/qmake.exe' qmake.exe)"
+QMAKE_PATH="$(find_qt_executable '*/5.6.3/mingw49_32/bin/qmake.exe' qmake.exe)"
 if [[ -z "$QMAKE_PATH" ]]; then
-    echo "下载 Qt 5.6.3 MinGW 32 位离线安装包..."
+    echo "按需下载 Qt 5.6.3 MinGW 32 位组件..."
     rm -rf "$QT_ROOT"
-    mkdir -p "$QT_ROOT"
+    rm -rf "$QT_DOWNLOAD_DIR"
+    mkdir -p "$QT_ROOT" "$QT_DOWNLOAD_DIR"
 
-    if [[ -f "$QT_INSTALLER" ]]; then
-        existing_md5="$(md5sum "$QT_INSTALLER" | awk '{print $1}')"
-    else
-        existing_md5=""
-    fi
-    if [[ "$existing_md5" != "$QT_INSTALLER_MD5" ]]; then
-        curl --fail --location --retry 3 --retry-delay 2 \
-            --connect-timeout 30 \
-            --output "$INSTALLER_PART" "$QT_INSTALLER_URL"
-        downloaded_md5="$(md5sum "$INSTALLER_PART" | awk '{print $1}')"
-        if [[ "$downloaded_md5" != "$QT_INSTALLER_MD5" ]]; then
-            echo "错误：Qt 5.6.3 安装包 MD5 校验失败: $downloaded_md5" >&2
-            exit 1
-        fi
-        mv "$INSTALLER_PART" "$QT_INSTALLER"
-    fi
-
-    if command -v cygpath >/dev/null 2>&1; then
-        QT_ROOT_FOR_QML="$(cygpath -m "$QT_ROOT")"
-    else
-        QT_ROOT_FOR_QML="$(cd "$REPO_DIR" && pwd -W)/build/xp-qt563"
-    fi
-    sed "s|@QT_ROOT@|${QT_ROOT_FOR_QML}|g" "$QML_TEMPLATE" > "$QML_SCRIPT"
-
-    echo "安装 Qt ${QT_VERSION_REQUIRED} 与 MinGW 4.9.2 32 位组件..."
-    INSTALLER_CMD=(
-        "$QT_INSTALLER"
-        --no-force-installations
-        --script "$QML_SCRIPT"
-    )
-    if command -v timeout >/dev/null 2>&1; then
-        INSTALLER_CMD=(timeout 1200 "${INSTALLER_CMD[@]}")
-    fi
-    if ! "${INSTALLER_CMD[@]}" >"$INSTALLER_LOG" 2>&1; then
-        report_log_errors "Qt 5.6.3 installer" "$INSTALLER_LOG"
+    PYTHON_BIN="$(command -v python3 || command -v python)"
+    if [[ -z "$PYTHON_BIN" ]]; then
+        echo "错误：未找到 Python 3，无法解析 Qt 5.6.3 组件包" >&2
         exit 1
     fi
-    cat "$INSTALLER_LOG"
 
-    QMAKE_PATH="$(find_qt_executable '*/5.6/mingw49_32/bin/qmake.exe' qmake.exe)"
+    FETCH_LOG="${REPO_DIR}/build/qt563-fetch.log"
+    (
+        cd "$REPO_DIR"
+        "$PYTHON_BIN" "COM_and_CAN_TEST/ci/fetch_qt563.py" \
+            --output "build/xp-qt563-downloads"
+    ) >"$FETCH_LOG" 2>&1 || {
+        report_log_errors "Qt 5.6.3 download" "$FETCH_LOG"
+        exit 1
+    }
+    cat "$FETCH_LOG"
+
+    echo "解压 Qt ${QT_VERSION_REQUIRED} 与 MinGW 4.9.2 32 位组件..."
+    while IFS= read -r -d '' package_file; do
+        (
+            cd "$QT_ROOT"
+            7z x -y "$package_file" >/dev/null
+        )
+    done < <(find "$QT_DOWNLOAD_DIR" -type f -name '*.7z' -print0)
+
+    QMAKE_PATH="$(find_qt_executable '*/5.6.3/mingw49_32/bin/qmake.exe' qmake.exe)"
     if [[ -z "$QMAKE_PATH" ]]; then
         {
-            echo "Qt installer returned success but qmake.exe was not found."
+            echo "Qt component extraction completed but qmake.exe was not found."
             echo '```text'
             find "$QT_ROOT" -maxdepth 5 -print | sort
             echo '```'
         } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
-        echo "错误：安装完成后未找到 Qt 5.6.3 qmake.exe" >&2
+        echo "错误：组件解压后未找到 Qt 5.6.3 qmake.exe" >&2
         exit 1
     fi
 fi

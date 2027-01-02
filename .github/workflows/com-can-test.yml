@@ -330,12 +330,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Set up Python for Qt component extraction
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
       - name: Restore Qt 5.6.3 toolchain
         id: qt563-cache
         uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/build/xp-qt563
-          key: qt563-mingw492-xp-v1
+          key: qt563-mingw492-xp-v2
 
       - name: Build Windows XP package from COM_and_CAN_TEST
         shell: bash
@@ -346,7 +351,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}/build/xp-qt563
-          key: qt563-mingw492-xp-v1
+          key: qt563-mingw492-xp-v2
 
       - name: Upload Windows XP package
         uses: actions/upload-artifact@v4
