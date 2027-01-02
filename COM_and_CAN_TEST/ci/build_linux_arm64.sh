@@ -6,10 +6,18 @@ trap 'rc=$?; echo "::error title=ARM64 build failed::script line ${LINENO}, exit
 report_log_errors()
 {
     local log_file="$1"
-    tr -d '\r' < "$log_file" | tail -n 30 | while IFS= read -r line; do
-        local escaped="${line//%/%25}"
-        echo "::error title=ARM64 command output::${escaped}"
-    done
+    local summary
+    summary="$(tr -d '\r' < "$log_file" | tail -n 20 | paste -sd ' ' -)"
+    summary="${summary//%/%25}"
+    echo "::error title=ARM64 command output::${summary}"
+    if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+        {
+            echo '## ARM64 command output'
+            echo '```text'
+            cat "$log_file"
+            echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
+    fi
     cat "$log_file" >&2
 }
 
@@ -41,10 +49,16 @@ rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR"
 cd "$BUILD_DIR"
 
-echo "在 ARM64 Ubuntu 18.04 中编译，Qt $(qmake -query QT_VERSION)..."
+QMAKE_BIN="/usr/lib/qt5/bin/qmake"
+if [[ ! -x "$QMAKE_BIN" ]]; then
+    QMAKE_BIN="$(command -v qmake-qt5 || command -v qmake)"
+fi
+test -x "$QMAKE_BIN"
+
+echo "在 ARM64 Ubuntu 18.04 中编译，Qt $("$QMAKE_BIN" -query QT_VERSION)..."
 QMAKE_LOG="/tmp/com-can-test-arm64-qmake.log"
 MAKE_LOG="/tmp/com-can-test-arm64-make.log"
-if ! qmake "$PROJECT_DIR/COM_and_RJ45_TEST.pro" \
+if ! "$QMAKE_BIN" "$PROJECT_DIR/COM_and_RJ45_TEST.pro" \
         CONFIG+=release CONFIG-=debug CONFIG-=debug_and_release \
         >"$QMAKE_LOG" 2>&1; then
     echo "qmake 失败：" >&2
@@ -94,7 +108,7 @@ install -m 0644 "$PROJECT_DIR/gpiowdt/third_party/xinchen/README.md" \
 cp -a "$PROJECT_DIR/gpiowdt/third_party/xinchen/linux-driver" \
     "$PACKAGE_ROOT/xinchen/"
 
-QT_PLUGIN_DIR="$(qmake -query QT_INSTALL_PLUGINS)"
+QT_PLUGIN_DIR="$("$QMAKE_BIN" -query QT_INSTALL_PLUGINS)"
 for plugin_dir in platforms xcbglintegrations platformthemes styles imageformats iconengines; do
     if [[ -d "$QT_PLUGIN_DIR/$plugin_dir" ]]; then
         mkdir -p "$PACKAGE_ROOT/qt-plugins/$plugin_dir"

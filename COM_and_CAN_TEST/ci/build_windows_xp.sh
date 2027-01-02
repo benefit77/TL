@@ -48,7 +48,9 @@ APP_PATH="${BUILD_ROOT}/COM_and_RJ45_TEST_XP.exe"
 COMPILE_LOG="${BUILD_ROOT}/gcc.log"
 
 echo "使用 MinGW 4.9.2 构建 Windows XP 串口版..."
-if ! "$GCC_PATH" \
+if ! (
+    cd "$REPO_DIR"
+    "$GCC_PATH" \
         -std=gnu99 \
         -O2 \
         -Wall -Wextra \
@@ -57,15 +59,26 @@ if ! "$GCC_PATH" \
         -D__USE_MINGW_ANSI_STDIO=1 \
         -mwindows \
         -static \
-        "$PROJECT_DIR/windows_xp/main.c" \
-        -o "$APP_PATH" \
+        "COM_and_CAN_TEST/windows_xp/main.c" \
+        -o "build/xp-native/COM_and_RJ45_TEST_XP.exe" \
         -Wl,--major-subsystem-version=5,--minor-subsystem-version=1 \
         -ladvapi32 \
-        -lgdi32 >"$COMPILE_LOG" 2>&1; then
-    tr -d '\r' < "$COMPILE_LOG" | tail -n 20 | while IFS= read -r line; do
-        escaped="${line//%/%25}"
-        echo "::error title=MinGW compiler::${escaped}"
-    done
+        -lgdi32
+) >"$COMPILE_LOG" 2>&1; then
+    compiler_summary="$(tr -d '\r' < "$COMPILE_LOG" | tail -n 20 | paste -sd ' ' -)"
+    if [[ -z "$compiler_summary" ]]; then
+        compiler_summary="compile command failed with no output: $GCC_PATH"
+    fi
+    compiler_summary="${compiler_summary//%/%25}"
+    echo "::error title=MinGW compiler::${compiler_summary}"
+    if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+        {
+            echo '## Windows XP MinGW compiler output'
+            echo '```text'
+            cat "$COMPILE_LOG"
+            echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
+    fi
     cat "$COMPILE_LOG" >&2
     exit 1
 fi
