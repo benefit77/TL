@@ -97,6 +97,18 @@ if [[ -z "$QMAKE_PATH" ]]; then
 fi
 
 QT_BIN="$(dirname "$QMAKE_PATH")"
+QCONFIG_PRI="$(find "$QT_ROOT" -type f -path '*/mkspecs/qconfig.pri' -print -quit)"
+if [[ -z "$QCONFIG_PRI" || ! -f "$QCONFIG_PRI" ]]; then
+    echo "错误：未找到 Qt qconfig.pri" >&2
+    exit 1
+fi
+# Qt 5.6.3 预编译归档默认带 Enterprise 标记，官方 OpenSource 安装器会在
+# 安装阶段将其改写；这里执行相同的开源版配置，避免调用 licheck.exe。
+sed -i \
+    -e 's/^QT_EDITION = .*/QT_EDITION = OpenSource/' \
+    -e 's/^QT_LICHECK = .*/QT_LICHECK =/' \
+    "$QCONFIG_PRI"
+
 GXX_PATH="$(find_qt_executable '*/mingw492_32/bin/g++.exe' g++.exe)"
 MINGW_BIN="$(dirname "$GXX_PATH")"
 OBJDUMP_PATH="${MINGW_BIN}/objdump.exe"
